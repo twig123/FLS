@@ -168,6 +168,17 @@ private:
     /** Disconnect core signals from GUI client */
     void unsubscribeFromCoreSignals();
 
+    // Handlers for core signals during startup and live updates
+    void InitMessage(const std::string& message);
+    void ShowProgress(const std::string& title, int nProgress);
+    void NotifyBlockTip(bool initialSync, const CBlockIndex* pIndex);
+    
+    // ClientModel signal handlers for live updates after splash
+    void onNumBlocksChanged(int height);
+    void onShowProgress(const QString& title, int nProgress);
+
+    bool ThreadSafeMessageBox(const std::string& message, const std::string& caption, unsigned int style);
+
 public Q_SLOTS:
     /** called by a timer to check if fRequestShutdown has been set **/
     void detectShutdown();

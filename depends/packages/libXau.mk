@@ -1,16 +1,15 @@
 package=libXau
-$(package)_version=1.0.8
-# $(package)_download_path=https://xorg.freedesktop.org/releases/individual/lib/
-# https://ipfs.decenomy.net/QmVZ9Gzz5ESap4GSapnx9myDdGA4jdfCaZYFk6Rk73E3My?filename=libXau-1.0.8.tar.bz2
-$(package)_download_path=https://ipfs.decenomy.net
-$(package)_download_file=QmVZ9Gzz5ESap4GSapnx9myDdGA4jdfCaZYFk6Rk73E3My
-$(package)_file_name=$(package)-$($(package)_version).tar.bz2
-$(package)_sha256_hash=fdd477320aeb5cdd67272838722d6b7d544887dfe7de46e1e7cc0c27c2bea4f2
+$(package)_version=1.0.9
+$(package)_download_path=https://xorg.freedesktop.org/releases/individual/lib/
+$(package)_file_name=$(package)-$($(package)_version).tar.gz
+$(package)_sha256_hash=1f123d8304b082ad63a9e89376400a3b1d4c29e67e3ea07b3f659cccca690eea
 $(package)_dependencies=xproto
 
+# When updating this package, check the default value of
+# --disable-xthreads. It is currently enabled.
 define $(package)_set_vars
-  $(package)_config_opts=--disable-shared
-  $(package)_config_opts_linux=--with-pic
+  $(package)_config_opts=--disable-shared --disable-lint-library --without-lint
+  $(package)_config_opts += --disable-dependency-tracking --enable-option-checking
 endef
 
 define $(package)_preprocess_cmds
@@ -27,4 +26,8 @@ endef
 
 define $(package)_stage_cmds
   $(MAKE) DESTDIR=$($(package)_staging_dir) install
+endef
+
+define $(package)_postprocess_cmds
+  rm -rf share lib/*.la
 endef

@@ -376,6 +376,7 @@ void BitcoinApplication::createSplashScreen(const NetworkStyle* networkStyle)
     // Qt::WA_DeleteOnClose to make sure that the window will be deleted eventually.
     splash->setAttribute(Qt::WA_DeleteOnClose);
     splash->show();
+    QApplication::processEvents();
     connect(this, &BitcoinApplication::splashFinished, splash, &Splash::slotFinish);
     connect(this, &BitcoinApplication::requestedShutdown, splash, &QWidget::close);
 }

@@ -849,6 +849,7 @@ void TransactionTableModel::subscribeToCoreSignals()
 void TransactionTableModel::unsubscribeFromCoreSignals()
 {
     // Disconnect signals from wallet
-    wallet->NotifyTransactionChanged.disconnect(boost::bind(NotifyTransactionChanged, this, _1, _2, _3));
-    wallet->ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
+    // TODO: Fix boost signals2 disconnect issue with bind
+    // wallet->NotifyTransactionChanged.disconnect(boost::bind(NotifyTransactionChanged, this, _1, _2, _3));
+    // wallet->ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
 }

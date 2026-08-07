@@ -94,6 +94,7 @@ public:
 
 public Q_SLOTS:
     void walletSynced(bool isSync);
+    void updateBlockHeight(int height);
     /**
      * Show incoming transaction notification for new transactions.
      * The new items are those between start and end inclusive, under the given parent item.

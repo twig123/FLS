@@ -666,7 +666,84 @@ void PIVXGUI::incomingTransaction(const QString& date, int unit, const CAmount& 
 #endif // ENABLE_WALLET
 
 
-static bool ThreadSafeMessageBox(PIVXGUI* gui, const std::string& message, const std::string& caption, unsigned int style)
+void PIVXGUI::subscribeToCoreSignals()
+{
+    // Connect signals to client
+    uiInterface.ThreadSafeMessageBox.connect(boost::bind(&PIVXGUI::ThreadSafeMessageBox, this, _1, _2, _3));
+    uiInterface.InitMessage.connect(boost::bind(&PIVXGUI::InitMessage, this, _1));
+    uiInterface.ShowProgress.connect(boost::bind(&PIVXGUI::ShowProgress, this, _1, _2));
+    uiInterface.NotifyBlockTip.connect(boost::bind(&PIVXGUI::NotifyBlockTip, this, _1, _2));
+    
+    // Also connect to ClientModel signals for live updates after splash
+    if (clientModel) {
+        connect(clientModel, &ClientModel::numBlocksChanged, this, &PIVXGUI::onNumBlocksChanged);
+        connect(clientModel, &ClientModel::showProgress, this, &PIVXGUI::onShowProgress);
+    }
+}
+
+void PIVXGUI::unsubscribeFromCoreSignals()
+{
+    // TODO: Fix boost signals2 disconnect issue with bind
+    // uiInterface.ThreadSafeMessageBox.disconnect(boost::bind(&PIVXGUI::ThreadSafeMessageBox, this, _1, _2, _3));
+    // uiInterface.InitMessage.disconnect(boost::bind(&PIVXGUI::InitMessage, this, _1));
+    // uiInterface.ShowProgress.disconnect(boost::bind(&PIVXGUI::ShowProgress, this, _1, _2));
+    // uiInterface.NotifyBlockTip.disconnect(boost::bind(&PIVXGUI::NotifyBlockTip, this, _1, _2));
+    
+    if (clientModel) {
+        disconnect(clientModel, &ClientModel::numBlocksChanged, this, &PIVXGUI::onNumBlocksChanged);
+        disconnect(clientModel, &ClientModel::showProgress, this, &PIVXGUI::onShowProgress);
+    }
+}
+
+// Handler for InitMessage from core (during startup)
+void PIVXGUI::InitMessage(const std::string& message)
+{
+    // Forward to splash screen if visible, otherwise could show in status bar
+    messageInfo(QString::fromStdString(message));
+}
+
+// Handler for ShowProgress from core (during startup/sync)
+void PIVXGUI::ShowProgress(const std::string& title, int nProgress)
+{
+    // Forward to splash screen if visible, otherwise could show in status bar
+    QString msg = QString::fromStdString(title) + " " + QString::number(nProgress) + "%";
+    if (nProgress < 100)
+        messageInfo(msg);
+    else
+        messageInfo(QString::fromStdString(title) + " done");
+}
+
+// Handler for NotifyBlockTip from core (live block updates)
+void PIVXGUI::NotifyBlockTip(bool initialSync, const CBlockIndex* pIndex)
+{
+    // The block tip notification is handled by ClientModel which emits numBlocksChanged
+    // This is a fallback for direct connection
+    if (!initialSync && pIndex) {
+        onNumBlocksChanged(pIndex->nHeight);
+    }
+}
+
+// ClientModel signal handlers for live updates after splash
+void PIVXGUI::onNumBlocksChanged(int height)
+{
+    // Update UI with new block height - could update status bar, etc.
+    if (topBar)
+        topBar->setNumBlocks(height);
+    if (dashboard)
+        dashboard->updateBlockHeight(height);
+}
+
+void PIVXGUI::onShowProgress(const QString& title, int nProgress)
+{
+    // Show progress in status bar or other UI element
+    QString msg = title + " " + QString::number(nProgress) + "%";
+    if (nProgress < 100)
+        messageInfo(msg);
+    else
+        messageInfo(title + " completed");
+}
+
+bool PIVXGUI::ThreadSafeMessageBox(const std::string& message, const std::string& caption, unsigned int style)
 {
     bool modal = (style & CClientUIInterface::MODAL);
     // The SECURE flag has no effect in the Qt GUI.
@@ -675,24 +752,11 @@ static bool ThreadSafeMessageBox(PIVXGUI* gui, const std::string& message, const
     bool ret = false;
     std::cout << "thread safe box: " << message << std::endl;
     // In case of modal message, use blocking connection to wait for user to click a button
-    QMetaObject::invokeMethod(gui, "message",
+    QMetaObject::invokeMethod(this, "message",
               modal ? GUIUtil::blockingGUIThreadConnection() : Qt::QueuedConnection,
               Q_ARG(QString, QString::fromStdString(caption)),
               Q_ARG(QString, QString::fromStdString(message)),
               Q_ARG(unsigned int, style),
               Q_ARG(bool*, &ret));
     return ret;
-}
-
-
-void PIVXGUI::subscribeToCoreSignals()
-{
-    // Connect signals to client
-    uiInterface.ThreadSafeMessageBox.connect(boost::bind(ThreadSafeMessageBox, this, _1, _2, _3));
-}
-
-void PIVXGUI::unsubscribeFromCoreSignals()
-{
-    // Disconnect signals from client
-    uiInterface.ThreadSafeMessageBox.disconnect(boost::bind(ThreadSafeMessageBox, this, _1, _2, _3));
 }

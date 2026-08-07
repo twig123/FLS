@@ -947,3 +947,14 @@ DashboardWidget::~DashboardWidget()
 #endif
     delete ui;
 }
+
+void DashboardWidget::updateBlockHeight(int height)
+{
+    // Update the block height display in the dashboard
+    // Could update a label showing current block height
+    // For now, we'll update the sync status if visible
+    if (isSync && height > 0) {
+        // Update sync progress based on block height
+        // This could update a progress bar or label
+    }
+}

@@ -1,24 +1,37 @@
 package=libevent
 $(package)_version=2.1.12-stable
-# $(package)_download_path=https://github.com/libevent/libevent/releases/download/release-2.1.12-stable/
-# https://ipfs.decenomy.net/QmRSSDnv6BmQRNRNLbVr16cdrNDqThLANm5Hj1fUNt8R3G?filename=libevent-2.1.12-stable.tar.gz
-$(package)_download_path=https://ipfs.decenomy.net
-$(package)_download_file=QmRSSDnv6BmQRNRNLbVr16cdrNDqThLANm5Hj1fUNt8R3G
-$(package)_file_name=libevent-$($(package)_version).tar.gz
+$(package)_download_path=https://github.com/libevent/libevent/releases/download/release-$($(package)_version)/
+$(package)_file_name=$(package)-$($(package)_version).tar.gz
 $(package)_sha256_hash=92e6de1be9ec176428fd2367677e61ceffc2ee1cb119035037a27d346b0403bb
+$(package)_patches=cmake_fixups.patch
+$(package)_patches += netbsd_fixup.patch
+$(package)_patches += winver_fixup.patch
+$(package)_build_subdir=build
 
-define $(package)_preprocess_cmds
-  ./autogen.sh
+# When building for Windows, we set _WIN32_WINNT to target the same Windows
+# version as we do in releases. Due to quirks in libevents build system, this
+# is also required to enable support for ipv6. See #19375.
+define $(package)_set_vars
+  $(package)_config_opts=-DCMAKE_BUILD_TYPE=None -DEVENT__DISABLE_BENCHMARK=ON -DEVENT__DISABLE_OPENSSL=ON
+  $(package)_config_opts+=-DEVENT__DISABLE_SAMPLES=ON -DEVENT__DISABLE_REGRESS=ON
+  $(package)_config_opts+=-DEVENT__DISABLE_TESTS=ON -DEVENT__LIBRARY_TYPE=STATIC
+  $(package)_cflags += -fdebug-prefix-map=$($(package)_extract_dir)=/usr -fmacro-prefix-map=$($(package)_extract_dir)=/usr
+  $(package)_cppflags += -D_GNU_SOURCE
+  $(package)_cppflags_mingw32=-D_WIN32_WINNT=0x0A00
+
+  ifeq ($(NO_HARDEN),)
+  $(package)_cppflags+=-D_FORTIFY_SOURCE=3
+  endif
 endef
 
-define $(package)_set_vars
-  $(package)_config_opts=--disable-shared --disable-openssl --disable-libevent-regress --disable-samples
-  $(package)_config_opts_release=--disable-debug-mode
-  $(package)_config_opts_linux=--with-pic
+define $(package)_preprocess_cmds
+  patch -p1 < $($(package)_patch_dir)/cmake_fixups.patch && \
+  patch -p1 < $($(package)_patch_dir)/netbsd_fixup.patch && \
+  patch -p1 < $($(package)_patch_dir)/winver_fixup.patch
 endef
 
 define $(package)_config_cmds
-  $($(package)_autoconf)
+  $($(package)_cmake) -S .. -B .
 endef
 
 define $(package)_build_cmds
@@ -30,4 +43,8 @@ define $(package)_stage_cmds
 endef
 
 define $(package)_postprocess_cmds
+  rm -rf bin lib/pkgconfig && \
+  rm include/ev*.h && \
+  rm include/event2/*_compat.h && \
+  rm lib/libevent.a
 endef

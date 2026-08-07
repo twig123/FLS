@@ -777,8 +777,7 @@ QProgressBar[cssClass="progress-sync"]::chunk:horizontal {
     x2: 1,
     y2: 0.5,
     stop: 0 #587eff,
-    stop: 1 #3268fc,
-    stop: 2 #000000
+    stop: 1 #3268fc
   );
 }
 

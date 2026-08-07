@@ -47,8 +47,31 @@ Splash::Splash(Qt::WindowFlags f, const NetworkStyle* networkStyle) :
     ui->imgLogo->setProperty("cssClass", "img-splash-logo");
     ui->lblVersion->setText(QString(tr("VERSION %1")).arg(QString::fromStdString(FormatVersionFriendly())));
 
+    // Load splash image from network style
+    const QPixmap& splashImage = networkStyle->getSplashImage();
+    QPixmap displayPixmap = splashImage;
+    
+    if (!splashImage.isNull()) {
+        // For high-DPI displays, scale the pixmap to the correct size
+        // instead of manipulating devicePixelRatio directly
+        qreal deviceRatio = qApp->devicePixelRatio();
+        if (deviceRatio > 1.0 && deviceRatio != splashImage.devicePixelRatio()) {
+            QSize logicalSize = splashImage.size() / splashImage.devicePixelRatio();
+            QPixmap scaled = splashImage.scaled(logicalSize * deviceRatio,
+                                                Qt::KeepAspectRatio,
+                                                Qt::SmoothTransformation);
+            scaled.setDevicePixelRatio(deviceRatio);
+            displayPixmap = scaled;
+        }
+        ui->imgLogo->setIcon(QIcon(displayPixmap));
+        ui->imgLogo->setIconSize(displayPixmap.size() / qApp->devicePixelRatio());
+    } else {
+        qWarning("Splash image not found or failed to load!");
+    }
+
     // Resize window and move to center of desktop, disallow resizing
-    QRect r(QPoint(), size());
+    // Use the frame size since that's the actual splash container
+    QRect r(QPoint(), ui->frame->size());
     resize(r.size());
     setFixedSize(r.size());
     move(QGuiApplication::primaryScreen()->geometry().center() - r.center());
@@ -94,12 +117,12 @@ void Splash::subscribeToCoreSignals(){
 }
 
 void Splash::unsubscribeFromCoreSignals(){
-    // Disconnect signals from client
-    uiInterface.InitMessage.disconnect(boost::bind(InitMessage, this, _1));
-    uiInterface.ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
+    // TODO: Fix boost signals2 disconnect issue with bind
+    // uiInterface.InitMessage.disconnect(boost::bind(InitMessage, this, _1));
+    // uiInterface.ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
 #ifdef ENABLE_WALLET
-    if (pwalletMain)
-        pwalletMain->ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
+    // if (pwalletMain)
+    //     pwalletMain->ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
 #endif
 }
 

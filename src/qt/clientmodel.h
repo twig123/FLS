@@ -111,6 +111,12 @@ private:
     void subscribeToCoreSignals();
     void unsubscribeFromCoreSignals();
 
+    static void ShowProgressStatic(ClientModel* clientmodel, const std::string& title, int nProgress);
+    static void NotifyNumConnectionsChangedStatic(ClientModel* clientmodel, int newNumConnections);
+    static void NotifyAlertChangedStatic(ClientModel* clientmodel);
+    static void BannedListChangedStatic(ClientModel *clientmodel);
+    static void BlockTipChangedStatic(ClientModel* clientmodel, bool initialSync, const CBlockIndex* pIndex);
+
 Q_SIGNALS:
     void numConnectionsChanged(int count);
     void numBlocksChanged(int count);
@@ -130,6 +136,7 @@ public Q_SLOTS:
     void updateNumConnections(int numConnections);
     void updateAlert();
     void updateBanlist();
+    void updateBlockTip(int height, const QDateTime& dateTime, double progress, bool initialSync);
 };
 
 #endif // BITCOIN_QT_CLIENTMODEL_H

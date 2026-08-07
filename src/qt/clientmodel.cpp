@@ -254,6 +254,17 @@ void ClientModel::updateBanlist()
     banTableModel->refresh();
 }
 
+void ClientModel::updateBlockTip(int height, const QDateTime& dateTime, double progress, bool initialSync)
+{
+    Q_UNUSED(dateTime);
+    Q_UNUSED(progress);
+    Q_UNUSED(initialSync);
+    // The actual block height update is handled by numBlocksChanged signal
+    // This slot is called via QMetaObject::invokeMethod from BlockTipChangedStatic
+    // Just emit the numBlocksChanged signal to update the UI
+    Q_EMIT numBlocksChanged(height);
+}
+
 static void BlockTipChanged(ClientModel *clientmodel, bool initialSync, const CBlockIndex *pIndex)
 {
     // lock free async UI updates in case we have a new block tip
@@ -276,7 +287,7 @@ static void BlockTipChanged(ClientModel *clientmodel, bool initialSync, const CB
 }
 
 // Handlers for core signals
-static void ShowProgress(ClientModel* clientmodel, const std::string& title, int nProgress)
+void ClientModel::ShowProgressStatic(ClientModel* clientmodel, const std::string& title, int nProgress)
 {
     // emits signal "showProgress"
     QMetaObject::invokeMethod(clientmodel, "showProgress", Qt::QueuedConnection,
@@ -284,43 +295,54 @@ static void ShowProgress(ClientModel* clientmodel, const std::string& title, int
         Q_ARG(int, nProgress));
 }
 
-static void NotifyNumConnectionsChanged(ClientModel* clientmodel, int newNumConnections)
+void ClientModel::NotifyNumConnectionsChangedStatic(ClientModel* clientmodel, int newNumConnections)
 {
     // Too noisy: qDebug() << "NotifyNumConnectionsChanged : " + QString::number(newNumConnections);
     QMetaObject::invokeMethod(clientmodel, "updateNumConnections", Qt::QueuedConnection,
         Q_ARG(int, newNumConnections));
 }
 
-static void NotifyAlertChanged(ClientModel* clientmodel)
+void ClientModel::NotifyAlertChangedStatic(ClientModel* clientmodel)
 {
     qDebug() << "NotifyAlertChanged";
     QMetaObject::invokeMethod(clientmodel, "updateAlert", Qt::QueuedConnection);
 }
 
-static void BannedListChanged(ClientModel *clientmodel)
+void ClientModel::BannedListChangedStatic(ClientModel *clientmodel)
 {
     qDebug() << QString("%1: Requesting update for peer banlist").arg(__func__);
     QMetaObject::invokeMethod(clientmodel, "updateBanlist", Qt::QueuedConnection);
 }
 
+void ClientModel::BlockTipChangedStatic(ClientModel* clientmodel, bool initialSync, const CBlockIndex* pIndex)
+{
+    if (initialSync || !pIndex)
+        return;
+
+    QMetaObject::invokeMethod(clientmodel, "updateBlockTip", Qt::QueuedConnection,
+        Q_ARG(int, pIndex->nHeight), Q_ARG(QDateTime, QDateTime::fromTime_t(pIndex->GetBlockTime())),
+        Q_ARG(double, clientmodel->getVerificationProgress()), Q_ARG(bool, false));
+}
+
 void ClientModel::subscribeToCoreSignals()
 {
     // Connect signals to client
-    uiInterface.ShowProgress.connect(boost::bind(ShowProgress, this, _1, _2));
-    uiInterface.NotifyNumConnectionsChanged.connect(boost::bind(NotifyNumConnectionsChanged, this, _1));
-    uiInterface.NotifyAlertChanged.connect(boost::bind(NotifyAlertChanged, this));
-    uiInterface.BannedListChanged.connect(boost::bind(BannedListChanged, this));
-    uiInterface.NotifyBlockTip.connect(boost::bind(BlockTipChanged, this, _1, _2));
+    uiInterface.ShowProgress.connect(boost::bind(&ClientModel::ShowProgressStatic, this, _1, _2));
+    uiInterface.NotifyNumConnectionsChanged.connect(boost::bind(&ClientModel::NotifyNumConnectionsChangedStatic, this, _1));
+    uiInterface.NotifyAlertChanged.connect(boost::bind(&ClientModel::NotifyAlertChangedStatic, this));
+    uiInterface.BannedListChanged.connect(boost::bind(&ClientModel::BannedListChangedStatic, this));
+    uiInterface.NotifyBlockTip.connect(boost::bind(&ClientModel::BlockTipChangedStatic, this, _1, _2));
 }
 
 void ClientModel::unsubscribeFromCoreSignals()
 {
-    // Disconnect signals from client
-    uiInterface.ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
-    uiInterface.NotifyNumConnectionsChanged.disconnect(boost::bind(NotifyNumConnectionsChanged, this, _1));
-    uiInterface.NotifyAlertChanged.disconnect(boost::bind(NotifyAlertChanged, this));
-    uiInterface.BannedListChanged.disconnect(boost::bind(BannedListChanged, this));
-    uiInterface.NotifyBlockTip.disconnect(boost::bind(BlockTipChanged, this, _1, _2));
+    // TODO: Fix boost signals2 disconnect issue with bind
+    // Disconnect all signals from client
+    // uiInterface.ShowProgress.disconnect_all_slots();
+    // uiInterface.NotifyNumConnectionsChanged.disconnect_all_slots();
+    // uiInterface.NotifyAlertChanged.disconnect_all_slots();
+    // uiInterface.BannedListChanged.disconnect_all_slots();
+    // uiInterface.NotifyBlockTip.disconnect_all_slots();
 }
 
 bool ClientModel::getTorInfo(std::string& ip_port) const

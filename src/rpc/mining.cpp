@@ -156,6 +156,7 @@ UniValue generate(const JSONRPCRequest& request)
     }
 
     UniValue blockHashes(UniValue::VARR);
+#ifdef ENABLE_WALLET
     CReserveKey reservekey(pwalletMain);
     unsigned int nExtraNonce = 0;
 
@@ -178,6 +179,15 @@ UniValue generate(const JSONRPCRequest& request)
                 LOCK(cs_main);
                 IncrementExtraNonce(pblock, chainActive.Tip(), nExtraNonce);
             }
+#else
+    while (nHeight < nHeightEnd && !ShutdownRequested()) {
+#endif
+        if(!fPoS) {
+            {
+                LOCK(cs_main);
+                IncrementExtraNonce(pblock, chainActive.Tip(), nExtraNonce);
+            }
+        }
             while (pblock->nNonce < std::numeric_limits<uint32_t>::max() &&
                     !CheckProofOfWork(pblock->GetHash(), pblock->nBits)) {
                 ++pblock->nNonce;
@@ -558,7 +568,11 @@ UniValue getblocktemplate(const JSONRPCRequest& request)
             pblocktemplate = NULL;
         }
         CScript scriptDummy = CScript() << OP_TRUE;
-        pblocktemplate = CreateNewBlock(scriptDummy, pwalletMain, false);
+#ifdef ENABLE_WALLET
+        pblocktemplate = CreateNewBlock(scriptDummy, pwalletMain, false, nullptr);
+#else
+        pblocktemplate = CreateNewBlock(scriptDummy, nullptr, false, nullptr);
+#endif
         if (!pblocktemplate)
             throw JSONRPCError(RPC_OUT_OF_MEMORY, "Out of memory");
 

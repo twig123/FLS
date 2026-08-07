@@ -6,14 +6,12 @@ set(CMAKE_AUTOUIC_SEARCH_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/forms ${CMAKE_CURRENT
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
+set(CMAKE_AUTOUIC_SEARCH_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/forms ${CMAKE_CURRENT_SOURCE_DIR}/pivx/forms ${CMAKE_CURRENT_SOURCE_DIR}/pivx/settings/forms)
 
-if (${CMAKE_SYSTEM_NAME} MATCHES "Linux")
-    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-endif ()
-
-unset(Qt5Enables)
+# Find Qt5 components
+set(Qt5Enables "")
 foreach(comp Widgets Core Gui Network LinguistTools DBus Svg Charts)
-    find_package(Qt5${comp})
+    find_package(Qt5${comp} QUIET)
     set(Qt5Enables "${Qt5Enables};Qt5${comp}_FOUND")
     if(Qt5${comp}_FOUND)
         MESSAGE(STATUS "FOUND Qt5${comp}")
@@ -21,9 +19,16 @@ foreach(comp Widgets Core Gui Network LinguistTools DBus Svg Charts)
         add_definitions(${Qt5${comp}_DEFINITIONS})
         list(APPEND Qt5_LIBRARIES ${Qt5${comp}_LIBRARIES})
     else()
-        MESSAGE(WARNING "Cant find Qt5${comp}")
+        MESSAGE(STATUS "Qt5${comp} not found, continuing without it")
     endif()
 endforeach(comp)
+
+find_package(Qt5LinguistTools QUIET)
+if(Qt5LinguistTools_FOUND)
+    MESSAGE(STATUS "FOUND Qt5LinguistTools")
+else()
+    MESSAGE(STATUS "Qt5LinguistTools not found, continuing without it")
+endif()
 
 if (Qt5Core_FOUND)
     if (Qt5Core_VERSION VERSION_LESS QT_MINIMUM_VERSION)
@@ -49,12 +54,35 @@ if (QRCODE_FOUND)
     link_directories ( ${QRCODE_LIBRARY_DIRS} )
 endif()
 
+# Find MOC, UIC, RCC tools
 find_program(MOC_BIN NAMES moc moc-qt5 qt5-moc
         PATHS /usr/lib/qt5/bin /usr/lib/x86_64-linux-gnu/qt5/bin /usr/local/opt/qt/bin /usr/local/opt/qt5/bin
+        /root/FLS/depends/x86_64-w64-mingw32/native/bin
+        /root/FLS/depends/work/build/x86_64-w64-mingw32/qt/5.15.16-481da32ce23/qtbase/bin
         NO_DEFAULT_PATH
         NO_SYSTEM_ENVIRONMENT_PATH)
 if (MOC_BIN)
     MESSAGE(STATUS "FOUND MOC ${MOC_BIN}")
+endif ()
+
+find_program(UIC_BIN NAMES uic uic-qt5 qt5-uic
+        PATHS /usr/lib/qt5/bin /usr/lib/x86_64-linux-gnu/qt5/bin /usr/local/opt/qt/bin /usr/local/opt/qt5/bin
+        /root/FLS/depends/x86_64-w64-mingw32/native/bin
+        /root/FLS/depends/work/build/x86_64-w64-mingw32/qt/5.15.16-481da32ce23/qtbase/bin
+        NO_DEFAULT_PATH
+        NO_SYSTEM_ENVIRONMENT_PATH)
+if (UIC_BIN)
+    MESSAGE(STATUS "FOUND UIC ${UIC_BIN}")
+endif ()
+
+find_program(RCC_BIN NAMES rcc rcc-qt5 qt5-rcc
+        PATHS /usr/lib/qt5/bin /usr/lib/x86_64-linux-gnu/qt5/bin /usr/local/opt/qt/bin /usr/local/opt/qt5/bin
+        /root/FLS/depends/x86_64-w64-mingw32/native/bin
+        /root/FLS/depends/work/build/x86_64-w64-mingw32/qt/5.15.16-481da32ce23/qtbase/bin
+        NO_DEFAULT_PATH
+        NO_SYSTEM_ENVIRONMENT_PATH)
+if (RCC_BIN)
+    MESSAGE(STATUS "FOUND RCC ${RCC_BIN}")
 endif ()
 
 add_compile_options("-DQT_NO_KEYWORDS")
@@ -72,6 +100,13 @@ if(Protobuf_FOUND)
     message(STATUS "Found Protobuf compiler: ${Protobuf_PROTOC_EXECUTABLE}")
     message(STATUS "Found Protobuf library: ${Protobuf_LIBRARIES}")
 endif()
+
+# Force the protoc path for cross-compilation
+if($ENV{target} MATCHES "Windows")
+    set(Protobuf_PROTOC_EXECUTABLE /root/FLS/depends/x86_64-w64-mingw32/native/bin/protoc)
+    message(STATUS "Overriding Protobuf compiler for cross-compilation: ${Protobuf_PROTOC_EXECUTABLE}")
+endif()
+
 include_directories(${PROTOBUF_INCLUDE_DIRS})
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
@@ -132,7 +167,6 @@ SET(QT_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/contactsdropdown.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/optionbutton.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/mninfodialog.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/pivx/coldstakingmodel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/mnmodel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/masternodewizarddialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/mnrow.cpp
@@ -148,12 +182,10 @@ SET(QT_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/requestdialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/receivewidget.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/myaddressrow.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/pivx/csrow.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/addressholder.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/tooltipmenu.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/addresseswidget.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/defaultdialog.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/pivx/coldstakingwidget.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/settings/settingsbackupwallet.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/settings/settingsbittoolwidget.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/settings/settingsconsolewidget.cpp
@@ -174,16 +206,16 @@ SET(QT_SOURCES
 
 # Workaround until the old rpcconsole UI window is fully removed
 set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/pivx/settings/settingsconsolewidget.cpp PROPERTY SKIP_AUTOMOC ON)
-execute_process(
-        COMMAND ${MOC_BIN} -o moc_settingsconsolewidget.cpp settingsconsolewidget.h
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/pivx/settings
-)
+# execute_process(
+#         COMMAND ${MOC_BIN} -o moc_settingsconsolewidget.cpp settingsconsolewidget.h
+#         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/pivx/settings
+# )
 
-execute_process(
-        COMMAND ${MOC_BIN} -o moc_pfborderimage.cpp pfborderimage.h
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/pivx
-)
-list(APPEND QT_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/pivx/moc_pfborderimage.cpp)
+# execute_process(
+#         COMMAND ${MOC_BIN} -o moc_pfborderimage.cpp pfborderimage.h
+#         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/pivx
+# )
+# list(APPEND QT_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/pivx/moc_pfborderimage.cpp)
 
 if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
     list(APPEND QT_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/macdockiconhandler.mm)
@@ -200,6 +232,8 @@ target_include_directories(qt_stuff PUBLIC ${CMAKE_SOURCE_DIR}/src
         ${CMAKE_CURRENT_SOURCE_DIR}/pivx/settings
         ${OPENSSL_INCLUDE_DIR}
         ${BerkeleyDB_INCLUDE_DIRS}
+        ${CMAKE_BINARY_DIR}
+        ${CMAKE_BINARY_DIR}/config
         )
 set_property(TARGET qt_stuff PROPERTY CXX_STANDARD 11)
 
@@ -208,22 +242,26 @@ file(GLOB QT_TRANSLATIONS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/locale/*.ts)
 get_filename_component(QM_FILES_BINARY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/locale" ABSOLUTE)
 set_source_files_properties(${QT_TRANSLATIONS_FILES} PROPERTIES OUTPUT_LOCATION "${QM_FILES_BINARY_DIR}")
 
-QT5_ADD_TRANSLATION(QM ${QT_TRANSLATIONS_FILES})
-add_custom_target(translations_target ALL DEPENDS ${QM})
+if(Qt5LinguistTools_FOUND)
+    QT5_ADD_TRANSLATION(QM ${QT_TRANSLATIONS_FILES})
+    add_custom_target(translations_target ALL DEPENDS ${QM})
+else()
+    MESSAGE(STATUS "Qt5LinguistTools not found, skipping translations")
+endif()
 
 QT5_ADD_RESOURCES(QRC_RESOURCE pivx.qrc)
 QT5_ADD_RESOURCES(QRC_LOCALE_RESOURCE pivx_locale.qrc)
 
 add_executable(pivx-qt pivx.cpp ${QM} ${QRC_RESOURCE} ${QRC_LOCALE_RESOURCE})
-add_dependencies(pivx-qt translations_target libunivalue libsecp256k1 libzcashrust leveldb crc32c)
+# add_dependencies(pivx-qt translations_target libunivalue libsecp256k1 leveldb crc32c)
 target_include_directories(pivx-qt PUBLIC ${ENDIAN_INCLUDES})
 target_link_libraries(pivx-qt
         qt_stuff
         univalue
-        SERVER_A UTIL_A WALLET_A CLI_A COMMON_A BITCOIN_CRYPTO_A ZEROCOIN_A SAPLING_A
-        leveldb crc32c secp256k1 rustzcash
+        SERVER_A UTIL_A WALLET_A CLI_A COMMON_A BITCOIN_CRYPTO_A
+        leveldb crc32c secp256k1
         ${BerkeleyDB_LIBRARIES} ${OPENSSL_LIBRARIES} ${Boost_LIBRARIES} ${PROTOBUF_LIBRARIES} ${LIBEVENT_LIB}
-        ${sodium_LIBRARY_RELEASE}
+        
         -ldl pthread
         )
 if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
