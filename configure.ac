@@ -478,10 +478,11 @@ AC_ARG_WITH([daemon],
 use_pkgconfig=yes
 case $host in
   *mingw*)
-
-     #pkgconfig does more harm than good with MinGW
-     use_pkgconfig=no
-
+     
+     # Force pkgconfig for Qt modules even on MinGW
+     # pkgconfig does more harm than good with MinGW for other libs
+     # but we need it for Qt module defines
+     
      TARGET_OS=windows
      AC_CHECK_LIB([mingwthrd],      [main],, AC_MSG_ERROR(libmingwthrd missing))
      AC_CHECK_LIB([kernel32],      [main],, AC_MSG_ERROR(libkernel32 missing))
@@ -506,17 +507,15 @@ case $host in
      # -static is interpreted by libtool, where it has a different meaning.
      # In libtool-speak, it's -all-static.
      AX_CHECK_LINK_FLAG([[-static]],[LIBTOOL_APP_LDFLAGS="$LIBTOOL_APP_LDFLAGS -all-static"])
-
-     AC_PATH_PROG([MAKENSIS], [makensis], none)
-     if test x$MAKENSIS = xnone; then
-       AC_MSG_WARN("makensis not found. Cannot create installer.")
-     fi
-
-     AC_PATH_TOOL(WINDRES, windres, none)
-     if test x$WINDRES = xnone; then
-       AC_MSG_ERROR("windres not found")
-     fi
-
+     AX_CHECK_LINK_FLAG([[-Wl,--image-base,0x400000]], [LDFLAGS="$LDFLAGS -Wl,--image-base,0x400000"])
+     AX_CHECK_LINK_FLAG([[-Wl,--major-subsystem-version,5]], [LDFLAGS="$LDFLAGS -Wl,--major-subsystem-version,5"])
+     AX_CHECK_LINK_FLAG([[-Wl,--minor-subsystem-version,2]], [LDFLAGS="$LDFLAGS -Wl,--minor-subsystem-version,2"])
+     AX_CHECK_LINK_FLAG([[-s]], [LDFLAGS="$LDFLAGS -s"])
+     AX_CHECK_LINK_FLAG([[-Wl,--strip-all]], [LDFLAGS="$LDFLAGS -Wl,--strip-all"])
+     AX_CHECK_LINK_FLAG([[-Wl,--strip-debug]], [LDFLAGS="$LDFLAGS -Wl,--strip-debug"])
+     AX_CHECK_LINK_FLAG([[-Wl,--gc-sections]], [LDFLAGS="$LDFLAGS -Wl,--gc-sections"])
+     AX_CHECK_LINK_FLAG([[-Wl,--disable-reloc-section]], [LDFLAGS="$LDFLAGS -Wl,--disable-reloc-section"])
+     AX_CHECK_LINK_FLAG([[-Wl,--no-insert-timestamp]], [LDFLAGS="$LDFLAGS -Wl,--no-insert-timestamp"])
      # Check for curl-config
      AC_PATH_PROG([CURL_CONFIG], [curl-config], none, [$prefix/bin])
      if test x$CURL_CONFIG = xnone; then
@@ -524,6 +523,11 @@ case $host in
      fi
 
      CPPFLAGS="$CPPFLAGS -D_MT -DWIN32 -D_WINDOWS -DBOOST_THREAD_USE_LIB"
+     
+     if test "x$CXXFLAGS_overridden" = "xno"; then
+       CXXFLAGS="$CXXFLAGS -fno-asynchronous-unwind-tables -fno-unwind-tables -ffunction-sections -fdata-sections"
+     fi
+     
      if test "x$CXXFLAGS_overridden" = "xno"; then
        CXXFLAGS="$CXXFLAGS -w"
      fi

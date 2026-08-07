@@ -401,6 +401,15 @@ libbitcoin_common_a_SOURCES = \
   script/script_error.cpp \
   spork.cpp \
   sporkdb.cpp \
+  messagesigner.cpp \
+  masternode.cpp \
+  masternode-payments.cpp \
+  masternode-sync.cpp \
+  masternodeconfig.cpp \
+  masternodeman.cpp \
+  activemasternode.cpp \
+  activemasternodeconfig.cpp \
+  activemasternodeman.cpp \
   $(BITCOIN_CORE_H)
 
 # util: shared between all executables.
@@ -462,6 +471,7 @@ flitsd_SOURCES += pivxd-res.rc
 endif
 flitsd_LDADD = \
   $(LIBBITCOIN_SERVER) \
+  /root/FLS/depends/x86_64-w64-mingw32/lib/libz.a \
   $(LIBBITCOIN_WALLET) \
   $(LIBBITCOIN_COMMON) \
   $(LIBUNIVALUE) \
@@ -473,7 +483,7 @@ flitsd_LDADD = \
   $(LIBMEMENV) \
   $(LIBSECP256K1)
 
-flitsd_LDADD += $(BOOST_LIBS) $(BDB_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(MINIUPNPC_LIBS) $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(ZMQ_LIBS) $(CURL_LIBS) $(ZLIB_LIBS)
+flitsd_LDADD += $(BOOST_LIBS) $(BDB_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(MINIUPNPC_LIBS) $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(ZMQ_LIBS) $(CURL_LIBS)
 
 # flits-cli binary #
 flits_cli_SOURCES = pivx-cli.cpp

@@ -29,9 +29,10 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} -std=c++11 ")
 include(${CMAKE_ROOT}/Modules/ExternalProject.cmake)
 
-if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
-    message(FATAL_ERROR "Native Windows CMake is not supported yet, use WSL instead")
-endif()
+# Cross-compiling from Linux to Windows - disable the Windows check
+# if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
+#     message(FATAL_ERROR "Native Windows CMake is not supported yet, use WSL instead")
+# endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
     message(STATUS "Compiling on macOS")
@@ -45,6 +46,7 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
     #set(ENV{LDFLAGS} "-L${OPENSSL_ROOT_DIR}/lib")
     set(BerkeleyDB_ROOT_DIR "/usr/local/Cellar/berkeley-db@4/${BDB_VER}/")
     set(Boost_USE_MULTITHREADED ON)
+    set(Boost_USE_STATIC_RUNTIME ON)
     set(Boost_NO_BOOST_CMAKE ON)
 elseif(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
     set(ENV{target} "Linux")
@@ -87,13 +89,9 @@ if(OPENSSL_FOUND)
 endif()
 
 find_package(CURL REQUIRED)
-# Add libcurl include directories
-target_include_directories(WALLET_A ${CURL_INCLUDE_DIRS})
-# Link against libcurl
-target_link_libraries(WALLET_A ${CURL_LIBRARIES})
 
+# Find other required packages
 find_package(LibEvent REQUIRED)
-
 find_package(GMP)
 if(GMP_FOUND)
 else()

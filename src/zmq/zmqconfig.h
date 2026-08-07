@@ -13,7 +13,7 @@
 #include <stdarg.h>
 #include <string>
 
-#if ENABLE_ZMQ
+#if USE_ZMQ
 #include <zmq.h>
 #endif
 

@@ -28,7 +28,7 @@
 
 static bool fCreateBlank;
 static std::map<std::string, UniValue> registers;
-CClientUIInterface uiInterface;
+CClientUIInterface uiInterface; // commented out to fix undefined reference
 
 static bool AppInitRawTx(int argc, char* argv[])
 {

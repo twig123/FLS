@@ -168,6 +168,8 @@ private:
     /** Disconnect core signals from GUI client */
     void unsubscribeFromCoreSignals();
 
+    bool ThreadSafeMessageBox(const std::string& message, const std::string& caption, unsigned int style);
+
 public Q_SLOTS:
     /** called by a timer to check if fRequestShutdown has been set **/
     void detectShutdown();

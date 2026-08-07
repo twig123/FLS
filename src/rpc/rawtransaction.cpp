@@ -465,6 +465,7 @@ UniValue fundrawtransaction(const JSONRPCRequest& request)
             + HelpExampleCli("sendrawtransaction", "\"signedtransactionhex\"")
             );
 
+    #ifdef ENABLE_WALLET
     if (!pwalletMain)
         throw std::runtime_error("wallet not initialized");
 
@@ -528,6 +529,10 @@ UniValue fundrawtransaction(const JSONRPCRequest& request)
 
     return result;
 }
+#else
+    throw JSONRPCError(RPC_INTERNAL_ERROR, "wallet not initialized");
+}
+#endif
 
 UniValue signrawtransaction(const JSONRPCRequest& request)
 {

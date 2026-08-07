@@ -121,13 +121,13 @@ AC_DEFUN([BITCOIN_QT_CONFIGURE],[
   if test "x$bitcoin_cv_static_qt" = xyes; then
     _BITCOIN_QT_FIND_STATIC_PLUGINS
     AC_DEFINE(QT_STATICPLUGIN, 1, [Define this symbol if Qt plugins are static])
-    _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QMinimalIntegrationPlugin)],[-lqminimal])
+    _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QMinimalIntegrationPlugin)],[-lqminimal -lQt5EventDispatcherSupport -lQt5FontDatabaseSupport -lQt5Gui -ldwrite -ld2d1 -ld3d11 -ldxgi -ldxguid -lqtlibpng -lqtharfbuzz -lgdi32 -lcomdlg32 -loleaut32 -limm32 -lQt5Core -lqtfreetype -lmpr -luserenv -lversion -lqtpcre2 -lnetapi32 -lws2_32 -ladvapi32 -lkernel32 -lole32 -lshell32 -luuid -luser32 -lwinmm])
     AC_DEFINE(QT_QPA_PLATFORM_MINIMAL, 1, [Define this symbol if the minimal Qt platform exists])
-    _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QSvgPlugin)],[-lqsvg])
+    _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QSvgPlugin)],[-lqsvg -lQt5Svg -lz -lqtlibpng -lqtharfbuzz -lqtfreetype -lqtpcre2 -lws2_32 -lole32 -loleaut32 -luuid -luser32 -lkernel32 -ladvapi32 -lversion -luserenv -lmpr -lnetapi32 -ld3d11 -ldxgi -ldxguid -lgdi32 -lcomdlg32 -limm32 -lQt5Widgets -lQt5Gui -lQt5Core])
     _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QGifPlugin)],[-lqgif])
-    _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QSvgIconPlugin)],[-lqsvgicon])
+    _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QSvgIconPlugin)],[-lqsvgicon -lQt5Svg -lz -lqtlibpng -lqtharfbuzz -lqtfreetype -lqtpcre2 -lws2_32 -lole32 -loleaut32 -luuid -luser32 -lkernel32 -ladvapi32 -lversion -luserenv -lmpr -lnetapi32 -ld3d11 -ldxgi -ldxguid -lgdi32 -lcomdlg32 -limm32 -lQt5Widgets -lQt5Gui -lQt5Core])
     if test "x$TARGET_OS" = xwindows; then
-      _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QWindowsIntegrationPlugin)],[-lqwindows])
+      _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QWindowsIntegrationPlugin)],[-lqwindows -ldwmapi -lwinspool -lshlwapi -lwtsapi32 -lQt5EventDispatcherSupport -lQt5FontDatabaseSupport -ldwrite -ld2d1 -lQt5ThemeSupport -lQt5AccessibilitySupport -lQt5WindowsUIAutomationSupport -lQt5Gui -ld3d11 -ldxgi -ldxguid -lqtlibpng -lqtharfbuzz -lgdi32 -lcomdlg32 -loleaut32 -limm32 -lQt5Core -lqtfreetype -lmpr -luserenv -lversion -lqtpcre2 -lnetapi32 -lws2_32 -ladvapi32 -lkernel32 -lole32 -lshell32 -luuid -luser32 -lwinmm])
       AC_DEFINE(QT_QPA_PLATFORM_WINDOWS, 1, [Define this symbol if the Qt platform is Windows])
     elif test "x$TARGET_OS" = xlinux; then
       _BITCOIN_QT_CHECK_STATIC_PLUGINS([Q_IMPORT_PLUGIN(QXcbIntegrationPlugin)],[-lqxcb -lxcb-static])
@@ -392,7 +392,7 @@ dnl Outputs: have_qt_test and have_qt_dbus are set (if applicable) to yes|no.
 AC_DEFUN([_BITCOIN_QT_FIND_LIBS_WITH_PKGCONFIG],[
   m4_ifdef([PKG_CHECK_MODULES],[
     QT_LIB_PREFIX=Qt5
-    qt5_modules="Qt5Core Qt5Gui Qt5Network Qt5Widgets"
+    qt5_modules="Qt5Core Qt5Gui Qt5Network Qt5Widgets Qt5Concurrent Qt5Svg"
     BITCOIN_QT_CHECK([
       PKG_CHECK_MODULES([QT5], [$qt5_modules], [QT_INCLUDES="$QT5_CFLAGS"; QT_LIBS="$QT5_LIBS" have_qt=yes],[have_qt=no])
 

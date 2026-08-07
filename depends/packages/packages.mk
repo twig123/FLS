@@ -1,21 +1,35 @@
-packages:=boost openssl libevent gmp
+packages:= openssl gmp curl protobuf zlib
+
+boost_packages = boost
+
+libevent_packages = libevent
+
+qrencode_linux_packages = qrencode
+qrencode_darwin_packages = qrencode
+qrencode_mingw32_packages = qrencode
+
+zlib_packages = zlib
+zlib_linux_packages = zlib
+zlib_darwin_packages = zlib
+zlib_mingw32_packages = zlib
+
+qt_linux_packages:=qt expat libxcb xcb_proto libXau xproto freetype fontconfig libxkbcommon libxcb_util libxcb_util_render libxcb_util_keysyms libxcb_util_image libxcb_util_wm
+qt_darwin_packages=qt
+qt_mingw32_packages=
+qt_packages=qt
 
 qt_native_packages = native_protobuf
-qt_packages = qrencode protobuf zlib
 
-qt_linux_packages:=qt expat dbus libxcb xcb_proto libXau xproto freetype fontconfig libX11 xextproto libXext xtrans
+protobuf_packages = protobuf
 
-qt_darwin_packages=qt
-qt_mingw32_packages=qt
-
-wallet_packages=bdb curl
+bdb_packages=bdb
+sqlite_packages=sqlite
 
 zmq_packages=zeromq
 
-upnp_packages=miniupnpc
+multiprocess_packages = libmultiprocess capnp
+multiprocess_native_packages = native_libmultiprocess native_capnp
 
-darwin_native_packages = native_biplist native_ds_store native_mac_alias
+usdt_linux_packages=systemtap
 
-ifneq ($(build_os),darwin)
-darwin_native_packages += native_cctools native_cdrkit native_libdmg-hfsplus
-endif
+$(host_arch)_$(host_os)_native_packages += native_b2

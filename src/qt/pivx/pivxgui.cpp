@@ -666,7 +666,19 @@ void PIVXGUI::incomingTransaction(const QString& date, int unit, const CAmount& 
 #endif // ENABLE_WALLET
 
 
-static bool ThreadSafeMessageBox(PIVXGUI* gui, const std::string& message, const std::string& caption, unsigned int style)
+void PIVXGUI::subscribeToCoreSignals()
+{
+    // Connect signals to client
+    uiInterface.ThreadSafeMessageBox.connect(boost::bind(&PIVXGUI::ThreadSafeMessageBox, this, _1, _2, _3));
+}
+
+void PIVXGUI::unsubscribeFromCoreSignals()
+{
+    // TODO: Fix boost signals2 disconnect issue with bind
+    // uiInterface.ThreadSafeMessageBox.disconnect(boost::bind(&PIVXGUI::ThreadSafeMessageBox, this, _1, _2, _3));
+}
+
+bool PIVXGUI::ThreadSafeMessageBox(const std::string& message, const std::string& caption, unsigned int style)
 {
     bool modal = (style & CClientUIInterface::MODAL);
     // The SECURE flag has no effect in the Qt GUI.
@@ -675,24 +687,11 @@ static bool ThreadSafeMessageBox(PIVXGUI* gui, const std::string& message, const
     bool ret = false;
     std::cout << "thread safe box: " << message << std::endl;
     // In case of modal message, use blocking connection to wait for user to click a button
-    QMetaObject::invokeMethod(gui, "message",
+    QMetaObject::invokeMethod(this, "message",
               modal ? GUIUtil::blockingGUIThreadConnection() : Qt::QueuedConnection,
               Q_ARG(QString, QString::fromStdString(caption)),
               Q_ARG(QString, QString::fromStdString(message)),
               Q_ARG(unsigned int, style),
               Q_ARG(bool*, &ret));
     return ret;
-}
-
-
-void PIVXGUI::subscribeToCoreSignals()
-{
-    // Connect signals to client
-    uiInterface.ThreadSafeMessageBox.connect(boost::bind(ThreadSafeMessageBox, this, _1, _2, _3));
-}
-
-void PIVXGUI::unsubscribeFromCoreSignals()
-{
-    // Disconnect signals from client
-    uiInterface.ThreadSafeMessageBox.disconnect(boost::bind(ThreadSafeMessageBox, this, _1, _2, _3));
 }

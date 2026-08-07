@@ -1,52 +1,41 @@
 package=openssl
-$(package)_version=1.1.1w
-#$(package)_download_path=https://www.openssl.org/source/old/1.1.1/
-# https://ipfs.decenomy.net/QmRtgHuSAGdjiWAD2YpdG79fjqLc59EUHUAxDdBi12SzYP?filename=openssl-1.1.1w.tar.gz
-$(package)_download_path=https://ipfs.decenomy.net
-$(package)_download_file=QmRtgHuSAGdjiWAD2YpdG79fjqLc59EUHUAxDdBi12SzYP
+$(package)_version=1.1.1k
+$(package)_download_path=https://www.openssl.org/source
 $(package)_file_name=$(package)-$($(package)_version).tar.gz
-$(package)_sha256_hash=cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8
+$(package)_sha256_hash=892a0875b9872acd04a9fde79b1f943075d5ea162415de3047c327df33fbaee5
 
 define $(package)_set_vars
 $(package)_config_env=AR="$($(package)_ar)" RANLIB="$($(package)_ranlib)" CC="$($(package)_cc)"
-#$(package)_config_opts=--static
-$(package)_config_opts=--prefix=$(host_prefix)
+$(package)_config_opts=--prefix=$(host_prefix) --openssldir=$(host_prefix)/etc/openssl
 $(package)_config_opts+=no-camellia
 $(package)_config_opts+=no-capieng
 $(package)_config_opts+=no-cast
 $(package)_config_opts+=no-comp
-#$(package)_config_opts+=no-dsosim
+$(package)_config_opts+=no-dso
 $(package)_config_opts+=no-dtls1
 $(package)_config_opts+=no-ec_nistp_64_gcc_128
 $(package)_config_opts+=no-gost
-#$(package)_config_opts+=no-gmp
-#$(package)_config_opts+=no-heartbeats
+$(package)_config_opts+=no-heartbeats
 $(package)_config_opts+=no-idea
-#$(package)_config_opts+=no-jpake
-#$(package)_config_opts+=no-krb5
-#$(package)_config_opts+=no-libunbound
 $(package)_config_opts+=no-md2
 $(package)_config_opts+=no-mdc2
 $(package)_config_opts+=no-rc4
 $(package)_config_opts+=no-rc5
 $(package)_config_opts+=no-rdrand
 $(package)_config_opts+=no-rfc3779
-#$(package)_config_opts+=no-rsax
 $(package)_config_opts+=no-sctp
 $(package)_config_opts+=no-seed
-#$(package)_config_opts+=no-sha0
 $(package)_config_opts+=no-shared
 $(package)_config_opts+=no-ssl-trace
-#$(package)_config_opts+=no-ssl2
+$(package)_config_opts+=no-ssl2
 $(package)_config_opts+=no-ssl3
-#$(package)_config_opts+=no-static_engine
-#$(package)_config_opts+=no-store
 $(package)_config_opts+=no-unit-test
 $(package)_config_opts+=no-weak-ssl-ciphers
 $(package)_config_opts+=no-whirlpool
 $(package)_config_opts+=no-zlib
 $(package)_config_opts+=no-zlib-dynamic
-$(package)_config_opts+=$($(package)_cflags) $($(package)_cppflags)
+$(package)_config_opts+=no-sock
+$(package)_config_opts+=-pipe -O2 $($(package)_cppflags)
 $(package)_config_opts_linux=-fPIC -Wa,--noexecstack
 $(package)_config_opts_x86_64_linux=linux-x86_64
 $(package)_config_opts_i686_linux=linux-generic32
@@ -55,24 +44,19 @@ $(package)_config_opts_armv7l_linux=linux-generic32
 $(package)_config_opts_aarch64_linux=linux-generic64
 $(package)_config_opts_mipsel_linux=linux-generic32
 $(package)_config_opts_mips_linux=linux-generic32
-$(package)_config_opts_powerpc_linux=linux-generic32
+$(package)_config_opts_powerpc64_linux=linux-generic64
+$(package)_config_opts_powerpc64le_linux=linux-generic64
 $(package)_config_opts_riscv32_linux=linux-generic32
 $(package)_config_opts_riscv64_linux=linux-generic64
-$(package)_config_opts_powerpc64le_linux=linux-generic64
-$(package)_config_opts_sparc64_linux=linux-generic64
-$(package)_config_opts_s390x_linux=linux-generic64
-$(package)_config_opts_alpha_linux=linux-generic64
-$(package)_config_opts_m68k_linux=linux-generic32
 $(package)_config_opts_x86_64_darwin=darwin64-x86_64-cc
+$(package)_config_opts_aarch64_darwin += darwin64-arm64-cc
 $(package)_config_opts_x86_64_mingw32=mingw64
-$(package)_config_opts_x86_64_mingw32+=RC=x86_64-w64-mingw32-windres
 $(package)_config_opts_i686_mingw32=mingw
 endef
 
 define $(package)_preprocess_cmds
-  sed -i.old 's/^#define DATE.*/#define DATE 0/' util/mkbuildinf.pl
-  #sed -i.old "/define DATE/d" util/mkbuildinf.pl && \
-  #sed -i.old "s|engines apps test|engines|" Makefile.org
+  sed -i.old "s/built on: \$date/built on: date not available/g" util/mkbuildinf.pl && \
+  sed -i.old "s|\"engines\", \"apps\", \"test\", \"util\", \"tools\", \"fuzz\"|\"engines\", \"util\", \"tools\"|" Configure
 endef
 
 define $(package)_config_cmds

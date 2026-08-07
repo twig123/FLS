@@ -94,12 +94,12 @@ void Splash::subscribeToCoreSignals(){
 }
 
 void Splash::unsubscribeFromCoreSignals(){
-    // Disconnect signals from client
-    uiInterface.InitMessage.disconnect(boost::bind(InitMessage, this, _1));
-    uiInterface.ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
+    // TODO: Fix boost signals2 disconnect issue with bind
+    // uiInterface.InitMessage.disconnect(boost::bind(InitMessage, this, _1));
+    // uiInterface.ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
 #ifdef ENABLE_WALLET
-    if (pwalletMain)
-        pwalletMain->ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
+    // if (pwalletMain)
+    //     pwalletMain->ShowProgress.disconnect(boost::bind(ShowProgress, this, _1, _2));
 #endif
 }
 

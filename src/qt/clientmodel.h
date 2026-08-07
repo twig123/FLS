@@ -111,6 +111,12 @@ private:
     void subscribeToCoreSignals();
     void unsubscribeFromCoreSignals();
 
+    static void ShowProgressStatic(ClientModel* clientmodel, const std::string& title, int nProgress);
+    static void NotifyNumConnectionsChangedStatic(ClientModel* clientmodel, int newNumConnections);
+    static void NotifyAlertChangedStatic(ClientModel* clientmodel);
+    static void BannedListChangedStatic(ClientModel *clientmodel);
+    static void BlockTipChangedStatic(ClientModel* clientmodel, bool initialSync, const CBlockIndex* pIndex);
+
 Q_SIGNALS:
     void numConnectionsChanged(int count);
     void numBlocksChanged(int count);
