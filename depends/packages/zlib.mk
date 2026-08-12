@@ -11,7 +11,7 @@ $(package)_config_opts_mingw32=--prefix=$(host_prefix)
 endef
 
 define $(package)_config_cmds
-  ./configure $($(package)_config_opts) --zprefix=0
+  ./configure $($(package)_config_opts)
 endef
 
 define $(package)_build_cmds

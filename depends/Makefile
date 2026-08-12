@@ -10,6 +10,10 @@ NO_ZMQ ?=
 NO_UPNP ?=
 FALLBACK_DOWNLOAD_PATH ?= https://ipfs.io/ipfs
 
+# Language standards used by hosts/*.mk (-std=$(C_STANDARD)/$(CXX_STANDARD))
+C_STANDARD ?= c11
+CXX_STANDARD ?= c++17
+
 BUILD = $(shell ./config.guess)
 HOST ?= $(BUILD)
 PATCHES_PATH = $(BASEDIR)/patches
