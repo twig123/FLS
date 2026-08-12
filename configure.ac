@@ -505,6 +505,11 @@ case $host in
      AC_CHECK_LIB([crypt32],      [main],, AC_MSG_ERROR(libcrypt32 missing))
      AC_CHECK_LIB([bcrypt],       [main],, AC_MSG_ERROR(libbcrypt missing))
 
+     AC_PATH_TOOL([WINDRES], [windres], [x86_64-w64-mingw32-windres])
+     AC_SUBST([WINDRES])
+     RC="$WINDRES"
+     AC_SUBST([RC])
+
      # -static is interpreted by libtool, where it has a different meaning.
      # In libtool-speak, it's -all-static.
      AX_CHECK_LINK_FLAG([[-static]],[LIBTOOL_APP_LDFLAGS="$LIBTOOL_APP_LDFLAGS -all-static"])
