@@ -32,7 +32,7 @@ $(package)_qttools_sha256_hash=1cab11887faca54af59f4995ee435c9ad98d194e9e6889c84
 
 $(package)_extra_sources  = $($(package)_qttranslations_file_name)
 $(package)_extra_sources += $($(package)_qttools_file_name)
-$(package)_extra_sources += qtsvg-$(package)_version.tar.xz
+$(package)_extra_sources += qtsvg-everywhere-opensource-src-$($(package)_version).tar.xz
 
 define $(package)_set_vars
 $(package)_config_env = QT_MAC_SDK_NO_VERSION_CHECK=1
@@ -191,7 +191,7 @@ define $(package)_fetch_cmds
 $(call fetch_file,$(package),$($(package)_download_path),$($(package)_download_file),$($(package)_file_name),$($(package)_sha256_hash)) && \
 $(call fetch_file,$(package),$($(package)_download_path),$($(package)_qttranslations_file_name),$($(package)_qttranslations_file_name),$($(package)_qttranslations_sha256_hash)) && \
 $(call fetch_file,$(package),$($(package)_download_path),$($(package)_qttools_file_name),$($(package)_qttools_file_name),$($(package)_qttools_sha256_hash)) && \
-$(call fetch_file,$(package),https://download.qt.io/archive/qt/5.15/$(package)_version/submodules,qtsvg-everywhere-opensource-src-$(package)_version.tar.xz,qtsvg-everywhere-opensource-src-$(package)_version.tar.xz,cc4e320084bc2882dc6e55229045ce99469946deab8c075aae06413e27100bc1)
+$(call fetch_file,$(package),https://download.qt.io/archive/qt/5.15/$($(package)_version)/submodules,qtsvg-everywhere-opensource-src-$($(package)_version).tar.xz,qtsvg-everywhere-opensource-src-$($(package)_version).tar.xz,cc4e320084bc2882dc6e55229045ce99469946deab8c075aae06413e27100bc1)
 endef
 
 define $(package)_extract_cmds
