@@ -7,7 +7,11 @@ $(package)_sha256_hash=b3a24de97a8fdbc835b9833169501030b8977031bcb54b3b3ac13740f
 define $(package)_set_vars
 $(package)_config_opts=--static
 $(package)_config_opts_linux=--prefix=$(host_prefix)
-$(package)_config_opts_mingw32=--prefix=$(host_prefix)
+$(package)_config_opts_mingw32=--prefix=$(host_prefix) --static
+# zlib ./configure does not honor --host; force cross tools for mingw
+$(package)_config_env_mingw32=CHOST=$(host) CC=$(host)-gcc AR=$(host)-ar RANLIB=$(host)-ranlib
+$(package)_build_env_mingw32=CHOST=$(host) CC=$(host)-gcc AR=$(host)-ar RANLIB=$(host)-ranlib
+$(package)_config_env+=CC="$$($(package)_cc)"
 endef
 
 define $(package)_config_cmds
@@ -15,7 +19,7 @@ define $(package)_config_cmds
 endef
 
 define $(package)_build_cmds
-  $(MAKE)
+  $(MAKE) libz.a
 endef
 
 define $(package)_stage_cmds
@@ -24,5 +28,7 @@ endef
 
 define $(package)_postprocess_cmds
   rm -f lib/*.la && \
-  sed -i 's|^Libs:.*|Libs: -L$${libdir} -Wl,--whole-archive -lz -Wl,--no-whole-archive|' lib/pkgconfig/zlib.pc
+  if test -f lib/pkgconfig/zlib.pc; then \
+    sed -i 's|^Libs:.*|Libs: -L$${libdir} -lz|' lib/pkgconfig/zlib.pc; \
+  fi
 endef
