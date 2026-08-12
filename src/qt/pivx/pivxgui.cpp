@@ -103,7 +103,8 @@ PIVXGUI::PIVXGUI(const NetworkStyle* networkStyle, QWidget* parent) :
         centralWidgetLayouot->addWidget(container);
 
         // Then topbar + the stackedWidget
-        QVBoxLayout *baseScreensContainer = new QVBoxLayout(this);
+        // No parent in ctor — parent is set via setLayout() (avoids "already has a layout")
+        QVBoxLayout *baseScreensContainer = new QVBoxLayout();
         baseScreensContainer->setMargin(0);
         baseScreensContainer->setSpacing(0);
         baseScreensContainer->setContentsMargins(0,0,0,0);

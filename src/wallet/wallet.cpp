@@ -24,6 +24,10 @@
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/thread.hpp>
 
+#include <atomic>
+#include <thread>
+#include <vector>
+
 CWallet* pwalletMain = nullptr;
 /**
  * Settings
@@ -1414,46 +1418,186 @@ int CWallet::ScanForWalletTransactions(CBlockIndex* pindexStart, bool fUpdate, b
     int ret = 0;
     int64_t nNow = GetTime();
 
-    const Consensus::Params& consensus = Params().GetConsensus();
+    // Snapshot of the active-chain segment to scan. After this, workers only need
+    // stable CBlockIndex* fields (nFile/nDataPos/phashBlock/nHeight) and do not
+    // walk chainActive under cs_main.
+    std::vector<CBlockIndex*> vBlocks;
+    double dProgressStart = 0.0;
+    double dProgressTip = 0.0;
+    int nStartHeight = -1;
+    int nEndHeight = -1;
 
-    CBlockIndex* pindex = pindexStart;
     {
         LOCK2(cs_main, cs_wallet);
 
-        // no need to read and scan block, if block was created before
-        // our wallet birthday (as adjusted for block time variability)
-        while (pindex && nTimeFirstKey && (pindex->GetBlockTime() < (nTimeFirstKey - 7200)) &&
-                (pindex->nHeight < 1))
-            pindex = chainActive.Next(pindex);
+        CBlockIndex* pindex = pindexStart;
 
-        ShowProgress(_("Rescanning..."), 0); // show rescan progress in GUI as dialog or on splashscreen, if -rescan on startup
-        double dProgressStart = Checkpoints::GuessVerificationProgress(pindex, false);
-        double dProgressTip = Checkpoints::GuessVerificationProgress(chainActive.Tip(), false);
-        std::set<uint256> setAddedToWallet;
-        while (pindex) {
-            if (pindex->nHeight % 100 == 0 && dProgressTip - dProgressStart > 0.0)
-                ShowProgress(_("Rescanning..."), std::max(1, std::min(99, (int)((Checkpoints::GuessVerificationProgress(pindex, false) - dProgressStart) / (dProgressTip - dProgressStart) * 100))));
-
-            if (fromStartup && ShutdownRequested()) {
-                return -1;
-            }
-
-            CBlock block;
-            ReadBlockFromDisk(block, pindex);
-            int posInBlock;
-            for (posInBlock = 0; posInBlock < (int)block.vtx.size(); posInBlock++) {
-                if (AddToWalletIfInvolvingMe(block.vtx[posInBlock], pindex, posInBlock, fUpdate))
-                    ret++;
-            }
-
-            pindex = chainActive.Next(pindex);
-            if (GetTime() >= nNow + 60) {
-                nNow = GetTime();
-                LogPrintf("Still rescanning. At block %d. Progress=%f\n", pindex->nHeight, Checkpoints::GuessVerificationProgress(pindex));
+        // Skip blocks created before the wallet birthday (first key time), with a
+        // 2h margin for block-time skew. Older code also required nHeight < 1,
+        // which made the loop advance at most one step from genesis and forced
+        // every -rescan / -zapwallettxes to read the entire chain from disk.
+        const int64_t nBirthday = nTimeFirstKey ? (nTimeFirstKey - 7200) : 0;
+        if (nBirthday > 0) {
+            const int nSkipFrom = pindex ? pindex->nHeight : -1;
+            while (pindex && pindex->GetBlockTime() < nBirthday)
+                pindex = chainActive.Next(pindex);
+            if (pindex && pindex->nHeight != nSkipFrom) {
+                LogPrintf("%s: skipped pre-birthday blocks %d..%d (nTimeFirstKey=%d, start height %d time %d)\n",
+                    __func__, nSkipFrom, pindex->nHeight - 1, nTimeFirstKey,
+                    pindex->nHeight, pindex->GetBlockTime());
+            } else if (!pindex) {
+                LogPrintf("%s: all blocks are before wallet birthday (nTimeFirstKey=%d); nothing to scan\n",
+                    __func__, nTimeFirstKey);
             }
         }
-        ShowProgress(_("Rescanning..."), 100); // hide progress dialog in GUI
+
+        dProgressStart = Checkpoints::GuessVerificationProgress(pindex, false);
+        dProgressTip = Checkpoints::GuessVerificationProgress(chainActive.Tip(), false);
+
+        while (pindex) {
+            vBlocks.push_back(pindex);
+            pindex = chainActive.Next(pindex);
+        }
+        if (!vBlocks.empty()) {
+            nStartHeight = vBlocks.front()->nHeight;
+            nEndHeight = vBlocks.back()->nHeight;
+        }
     }
+
+    if (vBlocks.empty()) {
+        ShowProgress(_("Rescanning..."), 100);
+        return 0;
+    }
+
+    // Parallel block reads, then ordered wallet commits.
+    // Wallet mutation (mapWallet / mapTxSpends / BDB / Qt signals) MUST stay
+    // single-threaded and in chain order. Concurrent AddToWalletIfInvolvingMe
+    // is unsafe (ordering, IsFromMe, conflicts, DB).
+    //
+    // -rescanthreads=N : worker count (0 = auto = min(16, cores), default 0)
+    // Cap default at 16: more readers often thrash blk*.dat without helping.
+    int nThreadsArg = static_cast<int>(GetArg("-rescanthreads", 0));
+    unsigned int nCores = GetNumCores();
+    if (nCores < 1) nCores = 1;
+    int nThreads = nThreadsArg;
+    if (nThreads <= 0) {
+        nThreads = static_cast<int>(std::min<unsigned int>(16, nCores));
+    }
+    if (nThreads < 1) nThreads = 1;
+    // Soft upper bound — user can raise -rescanthreads, but keep memory sane.
+    if (nThreads > 64) nThreads = 64;
+
+    // Batch size: larger batches = better sequential I/O; smaller = lower RAM.
+    // Each CBlock can be large; 256–1024 is a good NVMe compromise.
+    size_t nBatchSize = static_cast<size_t>(GetArg("-rescanbatch", 512));
+    if (nBatchSize < 32) nBatchSize = 32;
+    if (nBatchSize > 4096) nBatchSize = 4096;
+
+    LogPrintf("%s: parallel rescan %d blocks [%d..%d] threads=%d batch=%zu (cores=%u)\n",
+        __func__, static_cast<int>(vBlocks.size()), nStartHeight, nEndHeight,
+        nThreads, nBatchSize, nCores);
+
+    ShowProgress(_("Rescanning..."), 0);
+
+    const size_t nTotal = vBlocks.size();
+    size_t nDone = 0;
+    std::atomic<bool> fAbort(false);
+
+    while (nDone < nTotal) {
+        if (fromStartup && ShutdownRequested()) {
+            ShowProgress(_("Rescanning..."), 100);
+            return -1;
+        }
+        if (fAbort.load()) {
+            ShowProgress(_("Rescanning..."), 100);
+            return -1;
+        }
+
+        const size_t nThis = std::min(nBatchSize, nTotal - nDone);
+
+        // Phase 1: parallel ReadBlockFromDisk (no wallet lock, no cs_main needed —
+        // OpenBlockFile is lock-free; index fields are immutable for these blocks).
+        // fCheckPOW=false: chain already validated; skip expensive header re-hash.
+        std::vector<CBlock> vLoaded(nThis);
+        std::vector<bool> vOk(nThis, false);
+
+        {
+            std::atomic<size_t> next(0);
+            std::vector<std::thread> workers;
+            workers.reserve(static_cast<size_t>(nThreads));
+
+            for (int t = 0; t < nThreads; ++t) {
+                workers.emplace_back([&]() {
+                    while (!fAbort.load()) {
+                        if (fromStartup && ShutdownRequested()) {
+                            fAbort.store(true);
+                            return;
+                        }
+                        const size_t i = next.fetch_add(1);
+                        if (i >= nThis) return;
+                        // Indexed read: skip redundant PoW check; still verify header hash.
+                        vOk[i] = ReadBlockFromDisk(vLoaded[i], vBlocks[nDone + i], false);
+                    }
+                });
+            }
+            for (size_t w = 0; w < workers.size(); ++w)
+                workers[w].join();
+        }
+
+        if (fAbort.load() || (fromStartup && ShutdownRequested())) {
+            ShowProgress(_("Rescanning..."), 100);
+            return -1;
+        }
+
+        // Phase 2: ordered commit — same semantics as the original serial loop.
+        {
+            LOCK2(cs_main, cs_wallet);
+            for (size_t i = 0; i < nThis; ++i) {
+                CBlockIndex* pindex = vBlocks[nDone + i];
+                if (!vOk[i]) {
+                    LogPrintf("%s: ReadBlockFromDisk failed at height %d; retrying under lock\n",
+                        __func__, pindex->nHeight);
+                    // Retry once with default checks under locks (defensive).
+                    if (!ReadBlockFromDisk(vLoaded[i], pindex, true)) {
+                        LogPrintf("%s: ReadBlockFromDisk failed again at height %d — aborting rescan\n",
+                            __func__, pindex->nHeight);
+                        ShowProgress(_("Rescanning..."), 100);
+                        return -1;
+                    }
+                }
+
+                const CBlock& block = vLoaded[i];
+                for (int posInBlock = 0; posInBlock < (int)block.vtx.size(); ++posInBlock) {
+                    if (AddToWalletIfInvolvingMe(block.vtx[posInBlock], pindex, posInBlock, fUpdate))
+                        ret++;
+                }
+
+                // Free block memory ASAP after commit.
+                vLoaded[i].SetNull();
+            }
+        }
+
+        nDone += nThis;
+
+        // Progress / heartbeat
+        CBlockIndex* pLast = vBlocks[nDone - 1];
+        if (dProgressTip - dProgressStart > 0.0) {
+            const double prog = Checkpoints::GuessVerificationProgress(pLast, false);
+            const int pct = std::max(1, std::min(99,
+                (int)((prog - dProgressStart) / (dProgressTip - dProgressStart) * 100)));
+            ShowProgress(_("Rescanning..."), pct);
+        }
+        if (GetTime() >= nNow + 60) {
+            nNow = GetTime();
+            LogPrintf("Still rescanning. At block %d (%zu/%zu). Progress=%f added=%d\n",
+                pLast->nHeight, nDone, nTotal,
+                Checkpoints::GuessVerificationProgress(pLast), ret);
+        }
+    }
+
+    ShowProgress(_("Rescanning..."), 100);
+    LogPrintf("%s: finished parallel rescan: %zu blocks, %d wallet txs touched\n",
+        __func__, nTotal, ret);
     return ret;
 }
 
@@ -2328,7 +2472,10 @@ bool CWallet::CreateTransaction(const std::vector<CRecipient>& vecSend,
                 CAmount nValueIn = 0;
 
                 if (!SelectCoinsToSpend(vAvailableCoins, nTotalValue, setCoins, nValueIn, coinControl)) {
+                    // Always set a reason — GUI surfaces strFailReason for TransactionCreationFailed.
                     if (coin_type == ALL_COINS) {
+                        strFailReason = _("Insufficient funds.");
+                    } else if (strFailReason.empty()) {
                         strFailReason = _("Insufficient funds.");
                     }
                     return false;
@@ -2467,13 +2614,13 @@ bool CWallet::CreateTransaction(const std::vector<CRecipient>& vecSend,
 
                 dPriority = wtxNew.ComputePriority(dPriority, nBytes);
 
-                // Can we complete this as a free transaction?
+                // Free (zero-fee) sends are rejected by AcceptToMemoryPool on mainnet
+                // ("zero-fee-tx-not-accepted"). Never break out early with nFeeRet==0.
+                // Keep fSendFreeTransactions path disabled for create/commit consistency.
                 if (fSendFreeTransactions && nBytes <= MAX_FREE_TRANSACTION_CREATE_SIZE) {
-                    // Not enough fee: enough priority?
-                    double dPriorityNeeded = mempool.estimateSmartPriority(nTxConfirmTarget);
-                    // Require at least hard-coded AllowFree.
-                    if (dPriority >= dPriorityNeeded && AllowFree(dPriority))
-                        break;
+                    LogPrint(BCLog::SELECTCOINS,
+                        "%s: -sendfreetransactions ignored; mempool rejects zero-fee txs\n",
+                        __func__);
                 }
 
                 CAmount nFeeNeeded = std::max(nFeePay, GetMinimumFee(nBytes, nTxConfirmTarget, mempool));
@@ -2501,6 +2648,9 @@ bool CWallet::CreateTransaction(const std::vector<CRecipient>& vecSend,
 
             // Give up if change keypool ran out and we failed to find a solution without change:
             if (scriptChange.empty() && nChangePosInOut != -1) {
+                if (strFailReason.empty()) {
+                    strFailReason = _("Can't generate a change-address key. Please call keypoolrefill first.");
+                }
                 return false;
             }
         }
@@ -2697,7 +2847,21 @@ CWallet::CommitResult CWallet::CommitTransaction(CWalletTx& wtxNew, CReserveKey&
 
         // Try ATMP. This must not fail. The transaction has already been signed and recorded.
         CValidationState state;
-        if (!AcceptToMemoryPool(mempool, state, wtxNew, false, nullptr, false, true, false)) {
+        bool fMissingInputs = false;
+        if (!AcceptToMemoryPool(mempool, state, wtxNew, false, &fMissingInputs, false, true, false)) {
+            // Missing inputs leave state empty (by design for P2P orphan handling).
+            // Wallet sends must surface a clear reason instead of "{code 0}".
+            if (fMissingInputs && state.GetRejectReason().empty()) {
+                state.Invalid(false, REJECT_INVALID, "missing-inputs",
+                    "Input not found in UTXO set or mempool. Node may still be syncing, "
+                    "or wallet needs -rescan after bootstrap/restore.");
+            } else if (state.GetRejectReason().empty() && state.GetRejectCode() == 0) {
+                // Log full tx so debug.log can be used for RCA when state is still empty.
+                LogPrintf("%s: ATMP failed with empty state. tx=%s\n%s\n",
+                    __func__, res.hashTx.ToString(), wtxNew.ToString());
+                state.Invalid(false, REJECT_INVALID, "mempool-reject-unknown",
+                    "AcceptToMemoryPool failed without a reject reason. See debug.log.");
+            }
             res.state = state;
             // Abandon the transaction
             if (AbandonTransaction(res.hashTx)) {
@@ -3529,6 +3693,8 @@ std::string CWallet::GetWalletHelpString(bool showDebug)
     strUsage += HelpMessageOpt("-mintxfee=<amt>", strprintf(_("Fees (in %s/Kb) smaller than this are considered zero fee for transaction creation (default: %s)"), CURRENCY_UNIT, FormatMoney(CWallet::minTxFee.GetFeePerK())));
     strUsage += HelpMessageOpt("-paytxfee=<amt>", strprintf(_("Fee (in %s/kB) to add to transactions you send (default: %s)"), CURRENCY_UNIT, FormatMoney(payTxFee.GetFeePerK())));
     strUsage += HelpMessageOpt("-rescan", _("Rescan the block chain for missing wallet transactions") + " " + _("on startup"));
+    strUsage += HelpMessageOpt("-rescanthreads=<n>", _("Parallel block-read threads for wallet rescan (0 = auto up to 16, default: 0)"));
+    strUsage += HelpMessageOpt("-rescanbatch=<n>", _("Blocks per parallel-read batch during wallet rescan (default: 512)"));
     strUsage += HelpMessageOpt("-salvagewallet", _("Attempt to recover private keys from a corrupt wallet file") + " " + _("on startup"));
     strUsage += HelpMessageOpt("-sendfreetransactions", strprintf(_("Send transactions as zero-fee transactions if possible (default: %u)"), DEFAULT_SEND_FREE_TRANSACTIONS));
     strUsage += HelpMessageOpt("-txconfirmtarget=<n>", strprintf(_("If paytxfee is not set, include enough fee so transactions begin confirmation on average within n blocks (default: %u)"), 1));

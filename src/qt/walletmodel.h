@@ -158,13 +158,15 @@ public:
 
     // Return status record for SendCoins, contains error id + information
     struct SendCoinsReturn {
-        SendCoinsReturn(StatusCode status = OK) : status(status) {}
+        SendCoinsReturn(StatusCode status = OK, const QString& reason = QString()) : status(status), reason(reason) {}
         SendCoinsReturn(CWallet::CommitResult _commitRes) : commitRes(_commitRes)
         {
             status = (_commitRes.status == CWallet::CommitStatus::OK ? OK : TransactionCommitFailed);
         }
         StatusCode status;
         CWallet::CommitResult commitRes;
+        /** Human-readable detail for TransactionCreationFailed / CommitFailed. */
+        QString reason;
     };
 
     void setWalletDefaultFee(CAmount fee = DEFAULT_TRANSACTION_FEE);

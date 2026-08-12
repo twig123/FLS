@@ -1879,15 +1879,23 @@ HH       CHECKBOX
 HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH*/
 
 QCheckBox {
+  white-space: normal;
   spacing: 5px;
   font-size: 18px;
   color: #707070;
+  /* Indicator is 24px + font 18px; without min-height labels clip top/bottom. */
+  min-height: 32px;
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
 
 QCheckBox:checked {
   spacing: 5px;
   font-size: 18px;
   color: #262626;
+  min-height: 32px;
+  padding-top: 2px;
+  padding-bottom: 2px;
 }
 
 QCheckBox::indicator {
@@ -1901,6 +1909,22 @@ QCheckBox::indicator:unchecked {
 
 QCheckBox::indicator:checked {
   image: url("://ic-check-active");
+}
+
+/* Network options: keep long SOCKS5 label visible and unclipped */
+QCheckBox[cssClass="checkbox-network"] {
+  font-size: 16px;
+  min-height: 32px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  spacing: 8px;
+}
+QCheckBox[cssClass="checkbox-network"]:checked {
+  font-size: 16px;
+  min-height: 32px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  spacing: 8px;
 }
 
 QCheckBox[cssClass="btn-watch-password"] {
@@ -2202,7 +2226,7 @@ QScrollBar:vertical {
 
 QScrollBar::handle:vertical {
   background: #ececec;
-  min-height: 10px;
+  min-height: 24px;
 }
 
 QScrollBar::add-line:vertical {
@@ -2620,7 +2644,7 @@ QPushButton[cssClass="btn-faq-options"]:checked {
 
 #scrollAreaFaq QScrollBar::handle:vertical {
   background: #587eff;
-  min-height: 0px;
+  min-height: 24px;
 }
 
 #scrollAreaFaq QScrollBar::add-line:vertical {

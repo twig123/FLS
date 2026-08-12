@@ -28,7 +28,7 @@
 
 static bool fCreateBlank;
 static std::map<std::string, UniValue> registers;
-CClientUIInterface uiInterface; // commented out to fix undefined reference
+extern CClientUIInterface uiInterface; // provided by libbitcoin_server (init.cpp)
 
 static bool AppInitRawTx(int argc, char* argv[])
 {

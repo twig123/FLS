@@ -5,7 +5,12 @@
 
 #include "qt/pivx/settings/settingswalletoptionswidget.h"
 #include "qt/pivx/settings/forms/ui_settingswalletoptionswidget.h"
+#include <QCheckBox>
+#include <QFrame>
 #include <QListView>
+#include <QScrollArea>
+#include <QSizePolicy>
+#include <QVBoxLayout>
 #include "optionsmodel.h"
 #include "clientmodel.h"
 #include "qt/pivx/qtutils.h"
@@ -18,9 +23,31 @@ SettingsWalletOptionsWidget::SettingsWalletOptionsWidget(PIVXGUI* _window, QWidg
 
     this->setStyleSheet(parent->styleSheet());
 
+    // Parent settings stack has no per-page scroll. Wrap content so Network row 3
+    // (SOCKS5) cannot be clipped off a fixed-height page after checkbox min-height CSS.
+    {
+        QVBoxLayout* root = qobject_cast<QVBoxLayout*>(layout());
+        if (root && ui->left && root->indexOf(ui->left) >= 0) {
+            root->removeWidget(ui->left);
+            QScrollArea* scroll = new QScrollArea(this);
+            scroll->setObjectName(QStringLiteral("walletOptionsScroll"));
+            scroll->setWidgetResizable(true);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+            scroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+            scroll->setFocusPolicy(Qt::NoFocus);
+            // Minimum (not Expanding) so sizeHint drives scroll range; Expanding
+            // spacers inside the form were eating height and clipping SOCKS5.
+            ui->left->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
+            scroll->setWidget(ui->left);
+            root->addWidget(scroll, /*stretch=*/1);
+        }
+    }
+
     // Containers
     ui->left->setProperty("cssClass", "container");
-    ui->left->setContentsMargins(10,10,10,10);
+    ui->left->setContentsMargins(8, 6, 8, 6);
     ui->labelDivider->setProperty("cssClass", "container-divider");
 
     // Title
@@ -57,13 +84,46 @@ SettingsWalletOptionsWidget::SettingsWalletOptionsWidget(PIVXGUI* _window, QWidg
     setCssTitleScreen(ui->labelTitleNetwork);
     setCssSubtitleScreen(ui->labelSubtitleNetwork);
 
-    // Proxy
+    // Network: restore all 3 options. CSS checkbox-network (16px + min-height 32)
+    // fixes the original "text too large" clip without the per-widget setStyleSheet
+    // loop that previously made SOCKS5 disappear. Scroll wrap keeps row 3 reachable.
+    if (ui->groupBox_1->layout()) {
+        ui->groupBox_1->layout()->setSpacing(4);
+        ui->groupBox_1->layout()->setContentsMargins(0, 0, 0, 0);
+    }
+    ui->groupBox_1->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
+    ui->groupBox_1->setMinimumHeight(0);
+    ui->groupBox_1->setMaximumHeight(QWIDGETSIZE_MAX);
+
+    ui->checkBoxMap->setText(tr("Map port using UPnP"));
+    ui->checkBoxAllow->setText(tr("Allow incoming connections"));
+    ui->checkBoxConnect->setText(tr("Connect through SOCKS5 proxy (default proxy)"));
+
+    for (QCheckBox* box : {ui->checkBoxMap, ui->checkBoxAllow, ui->checkBoxConnect}) {
+        setCssProperty(box, "checkbox-network", true);
+        box->setVisible(true);
+        box->setEnabled(true);
+        box->setMinimumHeight(32);
+        box->setMaximumHeight(QWIDGETSIZE_MAX);
+        box->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        box->setToolTip(box->text());
+    }
+
+    // Proxy / Port — shorter fields so Wallet Options fits without a scrollbar
     ui->labelSubtitleProxy->setProperty("cssClass", "text-main-settings");
     initCssEditLine(ui->lineEditProxy);
+    ui->lineEditProxy->setMinimumHeight(36);
+    ui->lineEditProxy->setMaximumHeight(36);
+    ui->lineEditProxy->setFixedHeight(36);
 
-    // Port
     ui->labelSubtitlePort->setProperty("cssClass", "text-main-settings");
     initCssEditLine(ui->lineEditPort);
+    ui->lineEditPort->setMinimumHeight(36);
+    ui->lineEditPort->setMaximumHeight(36);
+    ui->lineEditPort->setFixedHeight(36);
+
+    if (ui->verticalLayout_3)
+        ui->verticalLayout_3->setSpacing(8);
 
     // Buttons
     setCssBtnPrimary(ui->pushButtonSave);
@@ -73,7 +133,18 @@ SettingsWalletOptionsWidget::SettingsWalletOptionsWidget(PIVXGUI* _window, QWidg
     connect(ui->pushButtonSave, &QPushButton::clicked, [this] { Q_EMIT saveSettings(); });
     connect(ui->pushButtonReset, &QPushButton::clicked, this, &SettingsWalletOptionsWidget::onResetClicked);
     connect(ui->pushButtonClean, &QPushButton::clicked, [this] { Q_EMIT discardSettings(); });
+
+    // Final content height after all shrinks. ScrollBarAsNeeded hides the bar when
+    // sizeHint fits the viewport; keep min height so setWidgetResizable cannot collapse rows.
+    if (ui->left && ui->left->layout()) {
+        ui->left->setMinimumHeight(0);
+        ui->left->adjustSize();
+        const int h = ui->left->sizeHint().height();
+        if (h > 0)
+            ui->left->setMinimumHeight(h);
+    }
 }
+
 
 void SettingsWalletOptionsWidget::onResetClicked(){
     if (clientModel) {

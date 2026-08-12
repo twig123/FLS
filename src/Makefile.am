@@ -514,15 +514,21 @@ if TARGET_WINDOWS
 flits_tx_SOURCES += pivx-tx-res.rc
 endif
 
+# common pulls masternode/spork which need server+leveldb+curl/zlib
 flits_tx_LDADD = \
   $(LIBUNIVALUE) \
+  $(LIBBITCOIN_SERVER) \
+  /root/FLS/depends/x86_64-w64-mingw32/lib/libz.a \
+  $(LIBBITCOIN_WALLET) \
   $(LIBBITCOIN_COMMON) \
   $(LIBBITCOIN_UTIL) \
+  $(LIBBITCOIN_ZMQ) \
   $(LIBBITCOIN_CRYPTO) \
+  $(LIBLEVELDB) $(LIBLEVELDB_SSE42) $(LIBMEMENV) \
   $(LIBSECP256K1)
 
-flits_tx_LDADD += $(BOOST_LIBS) $(CRYPTO_LIBS)
-#
+flits_tx_LDADD += $(BOOST_LIBS) $(BDB_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(MINIUPNPC_LIBS) $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(ZMQ_LIBS) $(CURL_LIBS)
+
 
 # bitcoinconsensus library #
 if BUILD_BITCOIN_LIBS

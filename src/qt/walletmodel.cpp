@@ -359,12 +359,17 @@ WalletModel::SendCoinsReturn WalletModel::prepareTransaction(WalletModelTransact
                 return SendCoinsReturn(AmountWithFeeExceedsBalance);
             }
 
-            Q_EMIT message(tr("Send Coins"), tr("Transaction creation failed!\n%1").arg(
-                    strFailReason == "Transaction too large" ?
-                            tr("The size of the transaction is too big.\nSelect fewer inputs with coin control.") :
-                            QString::fromStdString(strFailReason)),
+            QString detail = QString::fromStdString(strFailReason);
+            if (strFailReason == "Transaction too large") {
+                detail = tr("The size of the transaction is too big.\nSelect fewer inputs with coin control.");
+            } else if (detail.isEmpty()) {
+                detail = tr("Unknown error creating transaction (no detail from wallet).");
+            }
+            LogPrintf("%s: CreateTransaction failed: %s\n", __func__, strFailReason.empty() ? "(empty)" : strFailReason);
+            // Keep legacy popup for older listeners; ProcessSendCoinsReturn also shows reason.
+            Q_EMIT message(tr("Send Coins"), tr("Transaction creation failed!\n%1").arg(detail),
                     CClientUIInterface::MSG_ERROR);
-            return TransactionCreationFailed;
+            return SendCoinsReturn(TransactionCreationFailed, detail);
         }
 
         // reject insane fee

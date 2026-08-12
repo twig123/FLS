@@ -305,12 +305,14 @@ void ClientModel::BannedListChangedStatic(ClientModel *clientmodel)
 
 void ClientModel::BlockTipChangedStatic(ClientModel* clientmodel, bool initialSync, const CBlockIndex* pIndex)
 {
-    if (initialSync || !pIndex)
+    // Core NotifyBlockTip runs off the GUI thread. Update caches and emit
+    // numBlocksChanged so TopBar (and anything else connected) refreshes live.
+    // During IBD, throttle to MODEL_UPDATE_DELAY; when in-sync, always emit.
+    // Do NOT invoke a missing updateBlockTip slot (modernization regression).
+    if (!clientmodel || !pIndex)
         return;
 
-    QMetaObject::invokeMethod(clientmodel, "updateBlockTip", Qt::QueuedConnection,
-        Q_ARG(int, pIndex->nHeight), Q_ARG(QDateTime, QDateTime::fromTime_t(pIndex->GetBlockTime())),
-        Q_ARG(double, clientmodel->getVerificationProgress()), Q_ARG(bool, false));
+    BlockTipChanged(clientmodel, initialSync, pIndex);
 }
 
 void ClientModel::subscribeToCoreSignals()

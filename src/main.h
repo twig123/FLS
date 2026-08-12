@@ -350,8 +350,10 @@ public:
 
 /** Functions for disk access for blocks */
 bool WriteBlockToDisk(const CBlock& block, CDiskBlockPos& pos);
-bool ReadBlockFromDisk(CBlock& block, const CDiskBlockPos& pos);
-bool ReadBlockFromDisk(CBlock& block, const CBlockIndex* pindex);
+/** Read a block from disk. fCheckPOW re-validates PoW headers (expensive).
+ *  For already-indexed chain reads (rescan), pass false and verify via pindex hash. */
+bool ReadBlockFromDisk(CBlock& block, const CDiskBlockPos& pos, bool fCheckPOW = true);
+bool ReadBlockFromDisk(CBlock& block, const CBlockIndex* pindex, bool fCheckPOW = true);
 
 
 /** Functions for validating blocks and updating the block tree */

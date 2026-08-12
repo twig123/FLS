@@ -9,6 +9,7 @@
 #include "masternode.h"
 #include "masternodeman.h"
 #include "legacy/stakemodifier.h"  // for ComputeNextStakeModifier
+#include "main.h"
 
 
 /**
@@ -240,8 +241,6 @@ uint256 CBlockIndex::GetStakeModifierV2() const
     std::memcpy(nStakeModifier.begin(), vStakeModifier.data(), vStakeModifier.size());
     return nStakeModifier;
 }
-
-bool ReadBlockFromDisk(CBlock& block, const CBlockIndex* pindex);
 
 CScript CBlockIndex::GetPaidPayee() const
 {

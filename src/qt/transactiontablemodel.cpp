@@ -179,10 +179,14 @@ public:
         } else {
             // Single thread flow
             ConvertTxToVectorResult convertRes = convertTxToRecords(this, wallet, walletTxes);
-            
+
             {
                 LOCK(cs_cachedWallet);
-                cachedWallet.append(convertRes.records);   
+                cachedWallet.append(convertRes.records);
+                // Required by updateWallet(): lower_bound/upper_bound need hash order.
+                // Multi-thread path already sorts; without this, CT_UPDATED can be
+                // misclassified as CT_NEW and the same tx is inserted again until restart.
+                std::sort(cachedWallet.begin(), cachedWallet.end(), TxLessThan());
             }
 
             nFirstLoadedTxTime = convertRes.nFirstLoadedTxTime;

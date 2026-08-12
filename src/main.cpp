@@ -820,6 +820,16 @@ CAmount GetMinRelayFee(const CTransaction& tx, const CTxMemPool& pool, unsigned 
 /** Convert CValidationState to a human-readable message for logging */
 std::string FormatStateMessage(const CValidationState &state)
 {
+    // Empty reject reason + code 0 usually means a silent ATMP return (e.g. missing
+    // inputs with pfMissingInputs unset). Surface that instead of bare "{code 0}".
+    if (state.GetRejectReason().empty() && state.GetRejectCode() == 0) {
+        if (state.IsValid()) {
+            return "unknown (possible missing inputs or unsynced UTXO set; code 0)";
+        }
+        if (state.IsError()) {
+            return state.GetDebugMessage().empty() ? "internal error (code 0)" : state.GetDebugMessage();
+        }
+    }
     return strprintf("%s%s (code %i)",
         state.GetRejectReason(),
         (state.GetDebugMessage().empty() ? "" : ", " + state.GetDebugMessage()),
@@ -927,6 +937,10 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState &state, const C
                 if (pfMissingInputs) {
                     *pfMissingInputs = true;
                 }
+                // Keep state valid so callers that only check pfMissingInputs still work.
+                // When pfMissingInputs is null (wallet CommitTransaction), still leave a
+                // debug breadcrumb via FormatStateMessage rather than empty "(code 0)".
+                LogPrint(BCLog::MEMPOOL, "%s: missing input %s\n", __func__, txin.prevout.ToString());
                 return false; // fMissingInputs and !state.IsInvalid() is used to detect this condition, don't set state.Invalid()
             }
         }
@@ -1019,9 +1033,10 @@ bool AcceptToMemoryPoolWorker(CTxMemPool& pool, CValidationState &state, const C
         // As zero fee transactions are not going to be accepted in the near future (4.0) and the code will be fully refactored soon.
         // This is just a quick inline towards that goal, the mempool by default will not accept them. Blocking
         // any subsequent network relay.
+        // Must set CValidationState — bare error() only logs and leaves "(code 0)" in the GUI.
         if (!Params().IsRegTestNet() && nFees == 0) {
-            return error("%s : zero fees not accepted %s, %d > %d",
-                    __func__, hash.ToString(), nFees, ::minRelayTxFee.GetFee(nSize) * 10000);
+            return state.DoS(0, false, REJECT_INSUFFICIENTFEE, "zero-fee-tx-not-accepted", false,
+                strprintf("%s fee=0 minrelay=%d", hash.ToString(), ::minRelayTxFee.GetFee(nSize)));
         }
 
         // Calculate in-mempool ancestors, up to a limit.
@@ -1385,7 +1400,7 @@ bool WriteBlockToDisk(const CBlock& block, CDiskBlockPos& pos)
     return true;
 }
 
-bool ReadBlockFromDisk(CBlock& block, const CDiskBlockPos& pos)
+bool ReadBlockFromDisk(CBlock& block, const CDiskBlockPos& pos, bool fCheckPOW)
 {
     block.SetNull();
 
@@ -1401,8 +1416,8 @@ bool ReadBlockFromDisk(CBlock& block, const CDiskBlockPos& pos)
         return error("%s : Deserialize or I/O error - %s", __func__, e.what());
     }
 
-    // Check the header
-    if (block.IsProofOfWork()) {
+    // PoW re-check is expensive (header hash). Skip for trusted indexed reads (rescan).
+    if (fCheckPOW && block.IsProofOfWork()) {
         if (!CheckProofOfWork(block.GetHash(), block.nBits))
             return error("ReadBlockFromDisk : Errors in block header");
     }
@@ -1410,10 +1425,11 @@ bool ReadBlockFromDisk(CBlock& block, const CDiskBlockPos& pos)
     return true;
 }
 
-bool ReadBlockFromDisk(CBlock& block, const CBlockIndex* pindex)
+bool ReadBlockFromDisk(CBlock& block, const CBlockIndex* pindex, bool fCheckPOW)
 {
-    if (!ReadBlockFromDisk(block, pindex->GetBlockPos()))
+    if (!ReadBlockFromDisk(block, pindex->GetBlockPos(), fCheckPOW))
         return false;
+    // One header hash vs indexed hash is enough integrity for rescan/indexed reads.
     if (block.GetHash() != pindex->GetBlockHash()) {
         LogPrintf("%s : block=%s index=%s\n", __func__, block.GetHash().GetHex(), pindex->GetBlockHash().GetHex());
         return error("ReadBlockFromDisk(CBlock&, CBlockIndex*) : GetHash() doesn't match index");

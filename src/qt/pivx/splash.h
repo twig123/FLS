@@ -7,6 +7,9 @@
 #define SPLASH_H
 
 #include <QWidget>
+#include <QPixmap>
+#include <QCloseEvent>
+#include <QPaintEvent>
 
 class NetworkStyle;
 
@@ -31,9 +34,11 @@ public Q_SLOTS:
 
 protected:
     void closeEvent(QCloseEvent* event);
+    void paintEvent(QPaintEvent* event) override;
 
 private:
     Ui::Splash *ui;
+    QPixmap m_bg;
 
     /** Connect core signals to splash screen */
     void subscribeToCoreSignals();

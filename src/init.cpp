@@ -895,10 +895,10 @@ void InitLogging()
     g_logger->m_print_to_file = true;
     g_logger->m_file_path = AbsPathForConfigVal(GetArg("-debuglogfile", DEFAULT_DEBUGLOGFILE));
 
-    // Add newlines to the logfile to distinguish this execution from the last
-    // one; called before console logging is set up, so this is only sent to
-    // debug.log.
-    LogPrintf("\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n");
+    // Separate this execution from the previous one with a single banner line
+    // (do NOT emit bare newlines — the logger timestamps every \n and that
+    // produced a block of blank timestamped lines at the top of debug.log).
+    LogPrintf("======== New session ========\n");
 
     g_logger->m_print_to_console = GetBoolArg("-printtoconsole", !GetBoolArg("-daemon", false));
     g_logger->m_log_timestamps = GetBoolArg("-logtimestamps", DEFAULT_LOGTIMESTAMPS);

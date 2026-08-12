@@ -38,6 +38,14 @@ namespace GuiTransactionsUtils {
                 break;
             case WalletModel::TransactionCreationFailed:
                 informType = CClientUIInterface::MSG_ERROR;
+                // prepareTransaction already emitted a detailed popup; still fill retStr so
+                // ProcessSendCoinsReturnAndInform / send.cpp "Cannot create transaction" path
+                // is not an empty generic failure when reason is present.
+                if (!sendCoinsReturn.reason.isEmpty()) {
+                    retStr = parent->translate("Transaction creation failed!") + "\n" + sendCoinsReturn.reason;
+                } else {
+                    retStr = parent->translate("Transaction creation failed!");
+                }
                 break;
             case WalletModel::TransactionCheckFailed:
                 retStr = parent->translate("The transaction is not valid!");

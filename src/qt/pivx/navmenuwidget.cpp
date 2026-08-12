@@ -20,8 +20,13 @@ NavMenuWidget::NavMenuWidget(PIVXGUI *mainWindow, QWidget *parent) :
     setCssProperty(ui->navContainer_2, "container-nav");
     setCssProperty(ui->imgLogo, "img-nav-logo");
 
-    // App version
-    ui->labelVersion->setText(QString(tr("v%1")).arg(QString::fromStdString(FormatVersionFriendly())));
+    // App version — always show four components (e.g. v3.1.0.0).
+    // FormatVersionFriendly() drops BUILD when it is 0, which hid ".0" on the main screen.
+    ui->labelVersion->setText(QString("v%1.%2.%3.%4")
+                                  .arg(CLIENT_VERSION_MAJOR)
+                                  .arg(CLIENT_VERSION_MINOR)
+                                  .arg(CLIENT_VERSION_REVISION)
+                                  .arg(CLIENT_VERSION_BUILD));
     ui->labelVersion->setProperty("cssClass", "text-title-white");
 
     // Buttons

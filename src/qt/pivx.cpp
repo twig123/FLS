@@ -53,6 +53,7 @@
 #include <QSettings>
 #include <QThread>
 #include <QTimer>
+#include <QEventLoop>
 #include <QTranslator>
 #include <QFontDatabase>
 
@@ -371,13 +372,19 @@ void BitcoinApplication::createWindow(const NetworkStyle* networkStyle)
 
 void BitcoinApplication::createSplashScreen(const NetworkStyle* networkStyle)
 {
-    Splash* splash = new Splash(0, networkStyle);
+    Splash* splash = new Splash(Qt::WindowFlags(), networkStyle);
     // We don't hold a direct pointer to the splash screen after creation, so use
     // Qt::WA_DeleteOnClose to make sure that the window will be deleted eventually.
     splash->setAttribute(Qt::WA_DeleteOnClose);
-    splash->show();
+    // Connect before show so finish/shutdown cannot race the first paint
     connect(this, &BitcoinApplication::splashFinished, splash, &Splash::slotFinish);
     connect(this, &BitcoinApplication::requestedShutdown, splash, &QWidget::close);
+    splash->show();
+    splash->raise();
+    splash->activateWindow();
+    splash->repaint();
+    // Drain pending paints before returning to main()
+    QApplication::processEvents(QEventLoop::AllEvents);
 }
 
 bool BitcoinApplication::createTutorialScreen()
@@ -729,7 +736,9 @@ int main(int argc, char* argv[])
 
     try {
         app.createWindow(networkStyle.data());
-        app.requestInitialize();
+        // Defer core init until the event loop is running so the splash gets a
+        // real paint cycle under Qt 5.15 / Windows 11 before AppInit2 starts.
+        QTimer::singleShot(0, &app, [&app]() { app.requestInitialize(); });
 #if defined(Q_OS_WIN)
         WinShutdownMonitor::registerShutdownBlockReason(QObject::tr("Flits didn't yet exit safely..."), (HWND)app.getMainWinId());
 #endif
