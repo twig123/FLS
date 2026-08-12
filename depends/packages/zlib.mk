@@ -23,6 +23,6 @@ define $(package)_stage_cmds
 endef
 
 define $(package)_postprocess_cmds
-  rm -f lib/*.la
+  rm -f lib/*.la && \
   sed -i 's|^Libs:.*|Libs: -L$${libdir} -Wl,--whole-archive -lz -Wl,--no-whole-archive|' lib/pkgconfig/zlib.pc
 endef
