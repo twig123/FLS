@@ -471,8 +471,7 @@ flitsd_SOURCES += pivxd-res.rc
 endif
 flitsd_LDADD = \
   $(LIBBITCOIN_SERVER) \
-  $(prefix)/lib/libz.a \
-  $(LIBBITCOIN_WALLET) \
+    $(LIBBITCOIN_WALLET) \
   $(LIBBITCOIN_COMMON) \
   $(LIBUNIVALUE) \
   $(LIBBITCOIN_UTIL) \
@@ -483,7 +482,7 @@ flitsd_LDADD = \
   $(LIBMEMENV) \
   $(LIBSECP256K1)
 
-flitsd_LDADD += $(BOOST_LIBS) $(BDB_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(MINIUPNPC_LIBS) $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(ZMQ_LIBS) $(CURL_LIBS)
+flitsd_LDADD += $(BOOST_LIBS) $(BDB_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(MINIUPNPC_LIBS) $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(ZMQ_LIBS) $(CURL_LIBS) -lz -lbcrypt
 
 # flits-cli binary #
 flits_cli_SOURCES = pivx-cli.cpp
@@ -501,7 +500,7 @@ flits_cli_LDADD = \
   $(LIBBITCOIN_UTIL) \
   $(LIBBITCOIN_CRYPTO)
 
-flits_cli_LDADD += $(BOOST_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(EVENT_LIBS)
+flits_cli_LDADD += $(BOOST_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(EVENT_LIBS) -lbcrypt
 #
 
 # flits-tx binary #
@@ -518,8 +517,7 @@ endif
 flits_tx_LDADD = \
   $(LIBUNIVALUE) \
   $(LIBBITCOIN_SERVER) \
-  $(prefix)/lib/libz.a \
-  $(LIBBITCOIN_WALLET) \
+    $(LIBBITCOIN_WALLET) \
   $(LIBBITCOIN_COMMON) \
   $(LIBBITCOIN_UTIL) \
   $(LIBBITCOIN_ZMQ) \
@@ -527,7 +525,7 @@ flits_tx_LDADD = \
   $(LIBLEVELDB) $(LIBLEVELDB_SSE42) $(LIBMEMENV) \
   $(LIBSECP256K1)
 
-flits_tx_LDADD += $(BOOST_LIBS) $(BDB_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(MINIUPNPC_LIBS) $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(ZMQ_LIBS) $(CURL_LIBS)
+flits_tx_LDADD += $(BOOST_LIBS) $(BDB_LIBS) $(SSL_LIBS) $(CRYPTO_LIBS) $(MINIUPNPC_LIBS) $(EVENT_PTHREADS_LIBS) $(EVENT_LIBS) $(ZMQ_LIBS) $(CURL_LIBS) -lz -lbcrypt
 
 
 # bitcoinconsensus library #
