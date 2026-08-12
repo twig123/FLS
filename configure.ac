@@ -504,6 +504,8 @@ case $host in
      AC_CHECK_LIB([iphlpapi],      [main],, AC_MSG_ERROR(libiphlpapi missing))
      AC_CHECK_LIB([crypt32],      [main],, AC_MSG_ERROR(libcrypt32 missing))
      AC_CHECK_LIB([bcrypt],       [main],, AC_MSG_ERROR(libbcrypt missing))
+     use_dbus=no
+     bitcoin_enable_qt_dbus=no
 
      AC_PATH_TOOL([WINDRES], [windres], [x86_64-w64-mingw32-windres])
      AC_SUBST([WINDRES])
@@ -1331,7 +1333,11 @@ fi
 dnl these are only used when qt is enabled
 BUILD_TEST_QT=""
 if test x$bitcoin_enable_qt != xno; then
-  dnl enable dbus support
+    dnl enable dbus support (never on Windows; mingw Qt is built with -no-dbus)
+  if test x$TARGET_OS = xwindows; then
+    bitcoin_enable_qt_dbus=no
+    use_dbus=no
+  fi
   AC_MSG_CHECKING([whether to build GUI with support for D-Bus])
   if test x$bitcoin_enable_qt_dbus != xno; then
     AC_DEFINE([USE_DBUS],[1],[Define if dbus support should be compiled in])

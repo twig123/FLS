@@ -471,7 +471,7 @@ flitsd_SOURCES += pivxd-res.rc
 endif
 flitsd_LDADD = \
   $(LIBBITCOIN_SERVER) \
-  /root/FLS/depends/x86_64-w64-mingw32/lib/libz.a \
+  $(prefix)/lib/libz.a \
   $(LIBBITCOIN_WALLET) \
   $(LIBBITCOIN_COMMON) \
   $(LIBUNIVALUE) \
@@ -518,7 +518,7 @@ endif
 flits_tx_LDADD = \
   $(LIBUNIVALUE) \
   $(LIBBITCOIN_SERVER) \
-  /root/FLS/depends/x86_64-w64-mingw32/lib/libz.a \
+  $(prefix)/lib/libz.a \
   $(LIBBITCOIN_WALLET) \
   $(LIBBITCOIN_COMMON) \
   $(LIBBITCOIN_UTIL) \
@@ -605,7 +605,6 @@ clean-local:
 	-rm -rf ../target
 
 .rc.o:
-	@test -f $(WINDRES)
 	## FIXME: How to get the appropriate modulename_CPPFLAGS in here?
 	$(AM_V_GEN) $(WINDRES) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(CPPFLAGS) -DWINDRES_PREPROC -i $< -o $@
 
@@ -622,7 +621,6 @@ if HARDEN
 endif
 
 %.pb.cc %.pb.h: %.proto
-	@test -f $(PROTOC)
 	$(AM_V_GEN) $(PROTOC) --cpp_out=$(@D) --proto_path=$(<D) $<
 
 if EMBEDDED_LEVELDB
