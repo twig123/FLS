@@ -43,8 +43,7 @@ define $(package)_stage_cmds
 endef
 
 define $(package)_postprocess_cmds
-  rm -rf bin lib/pkgconfig && \
-  rm include/ev*.h && \
-  rm include/event2/*_compat.h && \
-  rm lib/libevent.a
+  rm -rf bin && \
+  rm -f include/ev*.h && \
+  rm -f include/event2/*_compat.h
 endef
